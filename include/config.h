@@ -11,7 +11,7 @@
 
 // The version, and where new ones are published (System › Update, tools/release.py).
 // BOARD_ID (set in platformio.ini) names this board's files in a release.
-#define DOGC_VERSION        "1.0.0"
+#define DOGC_VERSION        "1.0.1"
 #ifndef UPDATE_REPO
 #define UPDATE_REPO         "Zapirio/DogC"
 #endif

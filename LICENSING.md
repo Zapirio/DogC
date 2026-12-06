@@ -24,10 +24,9 @@ not use these files except in compliance with the License, a copy of which is in
 [`LICENSE`](LICENSE) and at http://www.apache.org/licenses/LICENSE-2.0.
 
 This covers everything in this repository that is code or text: `src/`,
-`include/`, `web/`, `updater/`, `installer/` (except `installer/esptool-js/`,
+`include/`, `web/`, `installer/` (except `installer/esptool-js/`,
 section 5), `tools/`, `.github/`, `platformio.ini`, `partitions_dogc.csv`, the
-documentation. The firmware images of the releases (DogC, the DogC Updater) are
-built from it.
+documentation. The firmware images of the releases are built from it.
 
 **You may**, also for money: use DogC, change it, build it into your own
 products, share it, sell boards with it.
@@ -96,7 +95,7 @@ You are of course free to design and share or sell **your own** cases for DogC.
 
 ## 5. Third-party software
 
-The DogC firmware and the DogC Updater are built with the components below. Their licenses allow
+The DogC firmware is built with the components below. Their licenses allow
 publishing this project and distributing the firmware with the conditions
 noted. Firmware images must be distributed together with this file, `LICENSE`,
 `NOTICE` and the source code of this project.
@@ -145,8 +144,8 @@ file, `LICENSE` and `NOTICE` in the release's zips and the source on GitHub.
 
 They are not part of DogC and have their own terms; DogC only uses them when
 you turn on the feature that needs them: **Telegram** (alerts, with your own
-bot), **GitHub** (the daily check for a new version, and the download when you
-press Install in System › Update; nothing about you or your network is sent),
+bot), **GitHub** (the daily check for a new version, System › Update; nothing about
+you or your network is sent),
 **mempool.space** or your own Bitcoin node (Bitcoin Watch), the sites
 you list in Link Checking, and **QuasiPC/QuasiOS** (NAS Backup, over ESP-NOW).
 The shared link protocol `include/core/nas_link_proto.h` is the same file as in

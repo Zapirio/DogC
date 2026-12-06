@@ -9,7 +9,7 @@
   from Chrome or Edge (Web Serial, esptool-js). Published on GitHub Pages by
   .github/workflows/pages.yml, which puts the files of the latest release next to it, in
   fw/<board>/ (fw/release.json lists them; tools/pages_site.py builds it).
-  It writes the bootloader, the partition table, DogC and the DogC Updater. Settings,
+  It writes the bootloader, the partition table and DogC. Settings,
   Wi-Fi and lists stay, unless "Erase" is ticked.
   Copyright 2026 Zapirio. Licensed under the Apache License, Version 2.0.
 -->
@@ -55,7 +55,7 @@ details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
   Press <b>Install</b> and choose its port: <i>USB JTAG/serial debug unit</i> for the SuperMini boards, <i>USB-SERIAL CH340</i>, <i>CP210x</i> or similar for the others.</p>
  <label class="chk"><input type="checkbox" id="erase"><span>Erase the board first <span class="mut small">(settings, Wi-Fi, lists and logs: DogC starts as new. Use it for a board that had another firmware or doesn't start.)</span></span></label>
  <div class="btns"><button class="pri" id="bins" onclick="doInstall()">Install</button></div>
- <p class="mut small">Already have DogC? This updates it: settings, Wi-Fi and lists stay. DogC can also update itself, without a cable: <i>System › Update</i> in its dashboard.</p>
+ <p class="mut small">Already have DogC? This updates it: settings, Wi-Fi and lists stay. DogC tells you when a new version is out (<i>System › Update</i> in its dashboard, and on Telegram).</p>
 </div>
 
 <div class="card hide" id="workc">

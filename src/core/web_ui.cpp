@@ -205,12 +205,6 @@ void WebUIManager::begin(SystemConfig* cfg) {
         FwUpdate::checkSoon();
         _server.send(200, "text/plain", "OK");
     });
-    _server.on("/api/fw/install",    HTTP_POST, [this]() {
-        if (!requireAuth()) return;
-        String err;
-        if (!FwUpdate::installSoon(err)) { _server.send(409, "text/plain", err); return; }
-        _server.send(200, "text/plain", "OK");
-    });
     _server.on("/api/dhcp/probe",    HTTP_POST, [this]() {
         if (!requireAuth()) return;
         String err;

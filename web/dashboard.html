@@ -47,6 +47,7 @@ li .c{flex:1;min-width:0;overflow-wrap:anywhere}
 input[type=text],input[type=password],input:not([type]){width:100%;padding:10px 11px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:17px;margin-bottom:8px}
 button{width:100%;padding:11px;border:0;border-radius:8px;background:#0284c7;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
 button.sec{background:#334155}
+a.btn{display:block;box-sizing:border-box;padding:11px;border-radius:8px;background:#0284c7;color:#fff;font-size:17px;font-weight:600;text-align:center;text-decoration:none}a.btn.sec{background:#334155}
 button.danger{background:#dc2626}
 button.x{width:auto;padding:4px 10px;margin-left:6px;background:#334155}
 .row{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:8px;gap:8px}
@@ -80,7 +81,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="wrap">
 <header><h1>🐶 <span id="name">DogC</span></h1><span class="badge" id="badge">Connecting…</span></header>
 <div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Vulnerability. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
-<div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it from <a href="#" onclick="openFw();return false">System › Update</a>: about 2 minutes, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
+<div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it with the USB cable: see <a href="#" onclick="openFw();return false">System › Update</a>. About a minute, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
 <div class="ban" id="rsBan" hidden><p><b>📶 DogC can't reach its Wi-Fi</b><span>It tries <b id="rsSsid"></b> again by itself<span id="rsWhy"></span>. If that Wi-Fi changed (new name or password, another router), choose the right one in <a href="#" onclick="openWifi();return false">System › Wi-Fi</a>.</span></p><button title="Close" aria-label="Close" onclick="rsClose()">✕</button></div>
 <div class="ban" id="wsBan" hidden><p><b>📶 Your Wi-Fi security</b><span id="wsTxt"></span></p><button title="Close" aria-label="Close" onclick="wsClose()">✕</button></div>
 <div class="res">
@@ -313,11 +314,10 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="sub" id="fwBox">
 <p><b>⬆️ Update</b></p>
 <p id="fwNow" class="meta left">…</p>
-<div class="two"><button class="sec" id="fwChk" onclick="fwCheck()">🔍 Check now</button><button id="fwIns" onclick="fwInstall()" disabled>⬆️ Install</button></div>
-<p id="fwMsg" style="margin-top:8px"></p>
-<details class="help"><summary>❓ How does it work?</summary>
-<p>DogC looks for a new version on GitHub once a day and tells you here (and on Telegram). <b>Install</b> downloads a small updater, DogC restarts into it, the updater downloads the new DogC from GitHub, checks it and starts it: about 2 minutes, then open this page again. Settings, Wi-Fi, lists and logs stay. If the download can't start, the old DogC comes back by itself.</p>
-<p>With a cable instead: the web installer, <a href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">zapirio.github.io/DogC</a> (Chrome or Edge on a computer). It also brings back a board that doesn't start.</p>
+<div class="two"><button class="sec" id="fwChk" onclick="fwCheck()">🔍 Check now</button><a class="btn" id="fwIns" href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">⬆️ Open the installer</a></div>
+<details class="help"><summary>❓ How do I update?</summary>
+<p>DogC looks for a new version on GitHub once a day and tells you here (and on Telegram).</p>
+<p>To install it: plug DogC into a computer with a USB cable, open <a href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">zapirio.github.io/DogC</a> in Chrome or Edge, choose the board and press <b>Install</b> (leave "Erase" off). About a minute: settings, Wi-Fi and lists stay, then DogC is back on its Wi-Fi. The same page brings back a board that doesn't start.</p>
 </details>
 </div>
 <div class="sub">
@@ -691,29 +691,16 @@ async function fwLoad(){
     let f=await (await api('/api/fw/state')).json();
     let t='This is <b>DogC '+esc(f.ver)+'</b> ('+esc(f.board)+').';
     if(f.checking)t+=' ⏳ Asking GitHub…';
-    else if(f.newer)t+=' 🆕 <b>DogC '+esc(f.latest)+'</b> is out: press Install.';
+    else if(f.newer)t+=' 🆕 <b>DogC '+esc(f.latest)+'</b> is out: install it with the cable (below).';
     else if(f.latest)t+=' ✅ It is the latest version'+(f.checkedAgo>=0?' (checked '+ago(S.up-f.checkedAgo)+' ago)':'')+'.';
     else if(f.checkedAgo<0)t+=' Not checked yet: DogC looks for new versions once a day.';
     if(f.err)t+='<br>⚠️ '+esc(f.err);
-    if(f.result)t+='<br>'+(f.result.startsWith('Updated')?'✅ ':'⚠️ ')+esc(f.result);
     $('fwNow').innerHTML=t;
-    $('fwIns').disabled=!f.newer||!!f.installing;$('fwIns').className=f.newer?'':'sec';
+    $('fwIns').className='btn'+(f.newer?'':' sec');
     if(f.checking&&fwWait<10){fwWait++;setTimeout(fwLoad,2000)}else fwWait=0;
   }catch(e){}
 }
 async function fwCheck(){if(await post('/api/fw/check',{})){$('fwNow').innerHTML+=' ⏳ Asking GitHub…';fwWait=0;setTimeout(fwLoad,2500)}}
-async function fwInstall(){
-  if(!confirm('Install the new DogC now? It downloads it from GitHub and restarts: it stops guarding for about 2 minutes. Settings, Wi-Fi and lists stay.'))return;
-  if(!await post('/api/fw/install',{}))return;
-  $('fwIns').disabled=$('fwChk').disabled=true;
-  $('fwMsg').innerHTML='⏳ Downloading the updater, then DogC restarts to install the new version. <b>Don\'t unplug it.</b> This page comes back by itself in about 2 minutes.';
-  let t0=Date.now();
-  let back=async()=>{
-    try{let r=await fetch('/api/fw/state',{cache:'no-store'});if(r.ok&&Date.now()-t0>20000){location.reload();return}}catch(e){}
-    if(Date.now()-t0<600000)setTimeout(back,5000);
-  };
-  setTimeout(back,15000);
-}
 function openWifi(){let d=$('d-sys');d.open=true;$('wfBox').scrollIntoView({behavior:'smooth'})}
 async function wfScan(){
   let s=$('wfSel');s.innerHTML='<option value="">Looking for Wi-Fi… (a few seconds)</option>';

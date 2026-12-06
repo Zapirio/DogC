@@ -181,7 +181,6 @@ void setup() {
 
     ActivityLog.note("SYS", bootLevel, String("Started: ") + bootReason);
     if (!sysConfig.isConfigured) ActivityLog.add("SYS", true, "Waiting for initial setup");
-    FwUpdate::begin();   // How the last update went (System › Update)
     startLoopWatchdog();
     Serial.printf("[SYS] Boot complete! Free Heap: %u bytes\n", (unsigned)ESP.getFreeHeap());
 }
@@ -210,7 +209,7 @@ void loop() {
     DhcpWatchModule::loop();
     CpuLoad::sample();   // Cheap: reads two counters every 2 s
     NasLink::loop();     // NAS Backup: idle unless on, paired and something to send
-    if (sysConfig.isConfigured) FwUpdate::loop();   // New versions: a check a day, the install when asked
+    if (sysConfig.isConfigured) FwUpdate::loop();   // New versions: a check a day
 #if FEATURE_BLE_RADAR
     BleRadarModule::loop();
 #endif

@@ -12,4 +12,3 @@ tools/upnp_sim/lan_sim
 tools/upnp_sim/dhcp_sim
 include/core/web_pages.h
 release/
-updater/.pio

@@ -1,12 +1,11 @@
 # Builds a DogC release into release/:  python3 tools/release.py
 # For every board (the envs of platformio.ini):
-#   dogc-<board>.bin           DogC, for System › Update (the updater downloads it)
-#   dogc-updater-<board>.bin   the DogC Updater (updater/), DogC downloads it first
 #   dogc-usb-<board>.zip       everything for a cable install (bootloader, partition table,
-#                              boot_app0, DogC, updater; README.txt with the addresses)
+#                              boot_app0, DogC; README.txt with the addresses), used by the
+#                              web installer too
 # and version.txt (the version DogC compares with its own), release/TAG ("v1.2.3").
 # Then: gh release create $(cat release/TAG) release/* --title "DogC $(cat release/TAG)"
-# Publishing a release redeploys the web installer (.github/workflows/pages.yml).
+# version.txt is what DogC compares with its own (System › Update). Publishing a release redeploys the web installer (.github/workflows/pages.yml).
 import configparser, csv, os, re, shutil, subprocess, sys, zipfile
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +25,7 @@ ini.read(os.path.join(root, "platformio.ini"))
 boards = [s[4:] for s in ini.sections() if s.startswith("env:")]
 
 def run(cwd, env):
-    print("== build %s in %s" % (env, os.path.relpath(cwd, root) or "."))
+    print("== build %s" % env)
     subprocess.run([pio, "run", "-e", env], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
 
 out = os.path.join(root, "release")
@@ -34,19 +33,14 @@ shutil.rmtree(out, ignore_errors=True)
 os.makedirs(out)
 for b in boards:
     run(root, b)
-    run(os.path.join(root, "updater"), b)
     bd = os.path.join(root, ".pio/build", b)
-    app, upd = os.path.join(bd, "firmware.bin"), os.path.join(root, "updater/.pio/build", b, "firmware.bin")
-    for f, slot in ((app, "app0"), (upd, "app1")):
-        if os.path.getsize(f) > parts[slot][1]:
-            sys.exit("release: %s is too big for %s" % (f, slot))
-    shutil.copyfile(app, os.path.join(out, "dogc-%s.bin" % b))
-    shutil.copyfile(upd, os.path.join(out, "dogc-updater-%s.bin" % b))
+    app = os.path.join(bd, "firmware.bin")
+    if os.path.getsize(app) > parts["app0"][1]:
+        sys.exit("release: %s is too big for app0" % app)
     flash = [(0x0, "bootloader.bin", os.path.join(bd, "bootloader.bin")),
              (0x8000, "partitions.bin", os.path.join(bd, "partitions.bin")),
              (parts["otadata"][0], "boot_app0.bin", boot_app0),
-             (parts["app0"][0], "dogc.bin", app),
-             (parts["app1"][0], "dogc-updater.bin", upd)]
+             (parts["app0"][0], "dogc.bin", app)]
     chip = "esp32s3" if "s3" in b else "esp32c3"
     readme = ("DogC %s for %s\n\nFlash with esptool (or open https://zapirio.github.io/DogC/ in Chrome or Edge):\n\n"
               "  esptool --chip %s write_flash \\\n" % (ver, b, chip) +

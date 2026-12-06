@@ -22,7 +22,7 @@ for zp in sorted(glob.glob(os.path.join(src, "dogc-usb-*.zip"))):
             if m:
                 flash.append({"addr": m.group(1), "file": m.group(2)})
                 open(os.path.join(d, m.group(2)), "wb").write(z.read(m.group(2)))
-    if len(flash) != 5 or flash[3]["file"] != "dogc.bin":
+    if len(flash) != 4 or flash[3]["file"] != "dogc.bin":
         sys.exit("pages_site: unexpected flash list in %s: %r" % (zp, flash))
     rel["boards"][board] = {"flash": flash}
 if not rel["boards"]:

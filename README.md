@@ -10,9 +10,10 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 - **Boards:** ESP32-C3 (DevKitM-1, SuperMini) and ESP32-S3 SuperMini, 4 MB flash.
 - **Install:** from the browser, with the USB cable: **[zapirio.github.io/DogC](https://zapirio.github.io/DogC/)**
   (Chrome or Edge on a computer). Choose the board, press Install. The same page updates
-  DogC, and brings back a board that doesn't start.
-- **Updates:** *System › Update* in the dashboard. DogC looks for a new version on GitHub
-  once a day and tells you; Install takes about 2 minutes, settings and lists stay.
+  DogC (settings and lists stay), and brings back a board that doesn't start.
+- **Updates:** DogC looks for a new version on GitHub once a day and tells you
+  (*System › Update* in the dashboard, and on Telegram). Install it with the cable,
+  from the page above.
 - **Setup:** power it, join the `DogC-Setup` Wi-Fi (password `Fido123456`), give it a name, a password
   and your home Wi-Fi. Then open `http://<name>.local`.
 - **Changing the Wi-Fi:** *System › Wi-Fi* in the dashboard. If DogC can't reach
@@ -78,14 +79,12 @@ the dashboard and in the logs.
   - `web_check/check.py` checks the pages (JavaScript syntax, element ids).
   - `nas_sim/` runs DogC ↔ NAS, with both firmwares' code.
   - `upnp_sim/` runs the UPnP, device and fake-router checks against fake routers.
-- `updater/`: the DogC Updater, a small program in the second program slot that
-  installs a new DogC from GitHub (DogC is too big to keep two copies of itself on 4 MB).
 - `installer/`: the web installer (esptool-js), published on GitHub Pages with the files
   of the latest release by `.github/workflows/pages.yml`.
 - A release: raise `DOGC_VERSION` in `include/config.h`, run `python3 tools/release.py`
-  (builds every board, DogC and updater, into `release/`), then
-  `gh release create $(cat release/TAG) release/* --title "DogC $(cat release/TAG)"`.
-  Boards find it by themselves; the web installer is redeployed.
+  (builds every board into `release/`), then
+  `gh release create $(cat release/TAG) release/dogc* release/version.txt --title "DogC $(cat release/TAG)"`.
+  Boards tell their owners; the web installer is redeployed.
 - `DEV_NOTES.txt`: ideas for the next versions (Telegram commands…) and decisions to keep.
 
 ## Support the project
