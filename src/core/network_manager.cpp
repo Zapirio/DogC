@@ -1,0 +1,317 @@
+#include "core/network_manager.h"
+#include "core/activity_log.h"
+#include "core/nas_link.h"
+#include <mdns.h>
+
+DogNetworkManager NetManager;
+
+#define RESCUE_AFTER_MS   120000UL   // No home Wi-Fi this long: the DogC-Setup hotspot comes back
+#define RESCUE_OFF_MS      30000UL   // Home Wi-Fi back this long: the hotspot goes away
+#define RESCUE_HOME_SSID   "DogC-Rescue"
+
+void DogNetworkManager::begin(const SystemConfig& cfg) {
+    _cfg = &cfg;
+    // What the Wi-Fi does, on the serial log (once per change: the retries repeat the same reason)
+    WiFi.onEvent([this](WiFiEvent_t e, WiFiEventInfo_t info) {
+        switch (e) {
+            case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+                uint8_t r = info.wifi_sta_disconnected.reason;
+                if (r != _reason) Serial.printf("[NET] Wi-Fi: not connected, reason %u (RSSI %d)\n", r, info.wifi_sta_disconnected.rssi);
+                _reason = r;
+                _assocAt = 0;
+                _lastFailAt = millis() | 1;
+                break;
+            }
+            case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+                _assocAt = millis() | 1;
+                Serial.printf("[NET] Wi-Fi: joined (channel %u), waiting for an address...\n", info.wifi_sta_connected.channel);
+                break;
+            case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+                _reason = 0;
+                Serial.printf("[NET] Wi-Fi: address %s, mask %s, gateway %s\n", IPAddress(info.got_ip.ip_info.ip.addr).toString().c_str(),
+                              IPAddress(info.got_ip.ip_info.netmask.addr).toString().c_str(), IPAddress(info.got_ip.ip_info.gw.addr).toString().c_str());
+                break;
+            case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
+                Serial.println(F("[NET] Hotspot: a phone joined"));
+                break;
+            case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
+                Serial.println(F("[NET] Hotspot: a phone left"));
+                break;
+            case ARDUINO_EVENT_WIFI_STA_LOST_IP:
+                Serial.println(F("[NET] Wi-Fi: address lost"));
+                break;
+            default: break;
+        }
+    });
+    WiFi.persistent(false);
+    WiFi.setSleep(false);
+
+    if (!cfg.isConfigured) {
+        // Primo avvio: AP temporaneo puro con Captive Portal
+        WiFi.mode(WIFI_AP);
+        WiFi.setTxPower(WIFI_TX_POWER_LEVEL);
+        startAccessPoint(FACTORY_AP_SSID, FACTORY_AP_PASS, true);
+        _hasUplink = false;
+    } else {
+        // Modalità operativa: SOLO Client Wi-Fi (STA) nella rete locale, zero hotspot!
+        WiFi.softAPdisconnect(true);
+        WiFi.mode(WIFI_STA);
+        WiFi.setTxPower(WIFI_TX_POWER_LEVEL);
+        _captiveActive = false;
+
+        _mdnsName = hostNameFor(cfg.dogName);
+        WiFi.setHostname(_mdnsName.c_str());   // Also the name the router shows for DogC
+
+        if (cfg.wifiSsid.length() > 0) {
+            _targetSsid = cfg.wifiSsid;
+            _targetPass = cfg.wifiPass;
+            _hasUplink = true;
+            _downSince = millis() | 1;
+            _wifiOk = Storage.loadUInt("wifi_ok", 0) == 1;
+            // DogC paces the tries itself (loop): the driver's own retry starts again at once
+            // after every failure, every 1-3 s for ever, and routers that guard against that
+            // stop answering the device for a while, even from one metre away
+            WiFi.setAutoReconnect(false);
+            connectUplink(_targetSsid, _targetPass);
+        }
+
+        setupMDNS();
+    }
+}
+
+void DogNetworkManager::startAccessPoint(const String& ssid, const String& pass, bool enableCaptive) {
+    WiFi.softAP(ssid.c_str(), pass.c_str(), 1);
+    delay(200);
+
+    IPAddress apIP = WiFi.softAPIP();
+    Serial.printf("[NET] Setup AP Active -> SSID: '%s' | IP: %s\n", ssid.c_str(), apIP.toString().c_str());
+
+    if (enableCaptive) {
+        _dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
+        _dnsServer.start(53, "*", apIP);
+        _captiveActive = true;
+    }
+}
+
+void DogNetworkManager::connectUplink(const String& ssid, const String& pass) {
+    Serial.printf("[NET] Connecting to local Wi-Fi '%s'...\n", ssid.c_str());
+    WiFi.begin(ssid.c_str(), pass.c_str());
+
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 15000UL) {
+        delay(250);
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.printf("[NET] Connected! Local IP: %s | URL: http://dogc.local\n",
+                      WiFi.localIP().toString().c_str());
+        // mDNS is started once by begin() right after this call
+    } else {
+        Serial.println(F("[NET] Connection pending (will retry in background)..."));
+    }
+}
+
+
+// "DogC Home" -> "dogc-home": letters, digits and '-' only (DNS rules), max 32
+String DogNetworkManager::hostNameFor(const String& dogName) {
+    String h;
+    for (unsigned int i = 0; i < dogName.length() && h.length() < 32; i++) {
+        char c = tolower((unsigned char)dogName[i]);
+        if (isalnum((unsigned char)c)) h += c;
+        else if (h.length() && h[h.length() - 1] != '-') h += '-';
+    }
+    while (h.length() && h[h.length() - 1] == '-') h.remove(h.length() - 1);
+    return h.length() ? h : String(MDNS_HOSTNAME);
+}
+
+void DogNetworkManager::setupMDNS() {
+    if (MDNS.begin(_mdnsName.c_str())) {
+        MDNS.addService("http", "tcp", 80);
+        Serial.printf("[NET] mDNS active: http://%s.local (and http://%s.local)\n", _mdnsName.c_str(), MDNS_HOSTNAME);
+    } else {
+        Serial.println(F("[NET] mDNS setup failed"));
+    }
+    _aliasIp = 0;
+    refreshAlias();
+}
+
+void DogNetworkManager::applyName(const String& dogName) {
+    String h = hostNameFor(dogName);
+    if (h == _mdnsName) return;
+    if (_aliasIp && h == MDNS_HOSTNAME) { mdns_delegate_hostname_remove(MDNS_HOSTNAME); _aliasIp = 0; }
+    _mdnsName = h;
+    WiFi.setHostname(h.c_str());              // The router sees it at the next reconnection
+    if (mdns_hostname_set(h.c_str()) == ESP_OK) Serial.printf("[NET] Dashboard now at http://%s.local\n", h.c_str());
+    refreshAlias();
+}
+
+// dogc.local keeps working (Telegram messages and habits use it): an mDNS
+// alias that points to DogC's own address, updated when the address changes
+void DogNetworkManager::refreshAlias() {
+    if (_mdnsName == MDNS_HOSTNAME || !isUplinkConnected()) return;
+    uint32_t ip = (uint32_t)WiFi.localIP();
+    if (!ip || ip == _aliasIp) return;
+    mdns_ip_addr_t a = {};
+    a.addr.type = ESP_IPADDR_TYPE_V4;
+    a.addr.u_addr.ip4.addr = ip;
+    a.next = nullptr;
+    esp_err_t e = _aliasIp ? mdns_delegate_hostname_set_address(MDNS_HOSTNAME, &a)
+                           : mdns_delegate_hostname_add(MDNS_HOSTNAME, &a);
+    if (e == ESP_OK) _aliasIp = ip;
+}
+
+void DogNetworkManager::loop() {
+    if (_captiveActive) {
+        _dnsServer.processNextRequest();
+    }
+
+    // NAS Backup is looking for the NAS on other channels (a few seconds): hands off the Wi-Fi
+    if (NasLink::radioBusy()) return;
+
+    if (_hasUplink) {
+        bool connected = (WiFi.status() == WL_CONNECTED);
+        if (connected != _wasConnected) {
+            _wasConnected = connected;
+            ActivityLog.add("WIFI", connected,
+                            connected ? "Connected to " + _targetSsid + " (" + WiFi.localIP().toString() + ")"
+                                      : String("Wi-Fi connection lost, reconnecting..."));
+        }
+    }
+
+    if (_hasUplink && millis() - _lastAliasCheck > 5000UL) {   // New address after a reconnection?
+        _lastAliasCheck = millis();
+        refreshAlias();
+    }
+
+    if (_hasUplink) {
+        unsigned long now = millis();
+        if (WiFi.status() == WL_CONNECTED) {
+            _downSince = 0;
+            _failStreak = 0;
+            _nextTryAt = 0;
+            if (!_upSince) _upSince = now | 1;
+            if (!_wifiOk) { _wifiOk = true; Storage.saveUInt("wifi_ok", 1); }   // This password works
+            // The hotspot goes 30 s after the Wi-Fi works; a phone still on it (many stay on a
+            // network they joined) keeps it at most 3 minutes, to see that it worked
+            if (_rescue && now - _upSince >= RESCUE_OFF_MS &&
+                (WiFi.softAPgetStationNum() == 0 || now - _upSince >= 180000UL)) stopRescue();
+        } else {
+            _upSince = 0;
+            if (!_downSince) _downSince = now | 1;
+            if (!_rescue && now - _downSince >= RESCUE_AFTER_MS) startRescue();
+
+            // A phone on the rescue hotspot: no tries of the home Wi-Fi at all. Each try (the
+            // driver makes one every few seconds by itself) sends the radio around all the
+            // channels, and the hotspot with it: the phone kept losing DogC's page.
+            uint8_t phones = _rescue ? WiFi.softAPgetStationNum() : 0;
+            if (phones != _apPhones) {
+                _apPhones = phones;
+                if (phones && !_staPaused) {
+                    _staPaused = true;
+                    WiFi.disconnect();
+                    Serial.println(F("[NET] A phone is on the hotspot: home Wi-Fi tries paused"));
+                } else if (!phones && _staPaused) {
+                    _staPaused = false;
+                    _nextTryAt = 0;
+                    _lastFailAt = 0;
+                    Serial.println(F("[NET] No phone on the hotspot: home Wi-Fi tries again"));
+                }
+            }
+            if (_staPaused) return;
+            // Joined the router and waiting for its address (DHCP, slow with a weak signal):
+            // leave it alone. Restarting here threw away every join before the address came,
+            // forever. Only an address that doesn't come in 60 s means something is stuck.
+            uint32_t assoc = _assocAt;
+            if (assoc) {
+                if (now - assoc > 60000UL && now - _lastReconnectAttempt > 60000UL) {
+                    _lastReconnectAttempt = now;
+                    Serial.println(F("[NET] Joined but no address for 60 s: joining again..."));
+                    WiFi.disconnect();
+                    delay(100);
+                    WiFi.begin(_targetSsid.c_str(), _targetPass.c_str());
+                }
+            } else if (now - _lastFailAt > 1500UL && (int32_t)(now - _nextTryAt) >= 0) {
+                // Not joined, and the last try is over: the next one, after a wait that grows
+                // with the failures (10, 20, 40, 80 s, then every 2 minutes). Never a burst:
+                // routers ignore for a while a device that keeps knocking. Each try also moves
+                // the radio around the channels (the hotspot's phones drop for a moment).
+                uint32_t wait = 10000UL << min<uint8_t>(_failStreak, 4);
+                if (wait > 120000UL) wait = 120000UL;
+                if (_failStreak < 255) _failStreak++;
+                _nextTryAt = now + wait;
+                _lastReconnectAttempt = now;
+                Serial.printf("[NET] Trying the Wi-Fi again (try %u, next in %lu s)\n", _failStreak, wait / 1000);
+                WiFi.disconnect();          // A try stuck with no answer: stop it first ("sta is connecting")
+                delay(100);
+                WiFi.begin(_targetSsid.c_str(), _targetPass.c_str());
+            }
+        }
+    }
+}
+
+// Before a planned restart: tells the router DogC is leaving (a deauth), so it doesn't
+// keep a stale entry for DogC and ignore it for a while when it comes back
+void DogNetworkManager::leaveForRestart() {
+    if (WiFi.status() == WL_CONNECTED || WiFi.isConnected()) {
+        WiFi.disconnect(false, false);
+        delay(300);
+    }
+}
+
+void DogNetworkManager::startRescue() {
+    if (!_cfg) return;
+    Serial.printf("[NET] No Wi-Fi '%s' for %lu s: rescue hotspot on\n", _targetSsid.c_str(), RESCUE_AFTER_MS / 1000);
+    WiFi.mode(WIFI_AP_STA);
+    _rescueHome = _wifiOk && _targetPass.length() >= 8;
+    _rescueSsid = _rescueHome ? RESCUE_HOME_SSID : FACTORY_AP_SSID;
+    startAccessPoint(_rescueSsid, _rescueHome ? _targetPass : String(FACTORY_AP_PASS), true);
+    _rescue = true;
+    String why = whyNot();
+    Serial.printf("[NET] Why: %s (reason %u)\n", why.c_str(), _reason);
+    ActivityLog.add("WIFI", false, "Can't reach " + _targetSsid + ": hotspot " + _rescueSsid + " on");   // (80 characters at most)
+}
+
+void DogNetworkManager::stopRescue() {
+    Serial.println(F("[NET] Wi-Fi back: rescue hotspot off"));
+    _dnsServer.stop();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_STA);
+    _captiveActive = false;
+    _rescue = false;
+    ActivityLog.add("WIFI", true, "Wi-Fi " + _targetSsid + " back, hotspot " + _rescueSsid + " off");
+}
+
+String DogNetworkManager::whyNot() const {
+    switch (_reason) {
+        case 0:   return "";
+        case WIFI_REASON_NO_AP_FOUND:              return "it doesn't find it (too far, switched off, or renamed)";
+        case WIFI_REASON_AUTH_FAIL:
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_802_1X_AUTH_FAILED:       return "the password is refused (changed?), or the signal is too weak";
+        case WIFI_REASON_AUTH_EXPIRE:
+        case WIFI_REASON_ASSOC_EXPIRE:             return "the router doesn't answer it (too far, or the router is blocking DogC for a while)";
+        case WIFI_REASON_ASSOC_FAIL:
+        case WIFI_REASON_BEACON_TIMEOUT:           return "the signal is too weak";
+        default:                                   return "the router refuses it (code " + String(_reason) + ")";
+    }
+}
+
+// A phone on DogC's own hotspot (not on the home Wi-Fi)
+bool DogNetworkManager::fromHotspot(IPAddress ip) const {
+    if (!_captiveActive) return false;
+    IPAddress ap = WiFi.softAPIP();
+    return ip[0] == ap[0] && ip[1] == ap[1] && ip[2] == ap[2];
+}
+
+bool DogNetworkManager::isUplinkConnected() {
+    return (WiFi.status() == WL_CONNECTED);
+}
+
+String DogNetworkManager::getLocalIP() {
+    return isUplinkConnected() ? WiFi.localIP().toString() : "0.0.0.0";
+}
+
+String DogNetworkManager::getApIP() {
+    return _captiveActive ? WiFi.softAPIP().toString() : "Disabled";
+}

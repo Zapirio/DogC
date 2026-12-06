@@ -1,0 +1,98 @@
+DOGC - DEVELOPMENT NOTES
+============================
+Ideas and decisions for the next versions. This file is not part of the
+firmware (only src/ and include/ are built).
+
+
+1. TELEGRAM COMMANDS (next version)
+-----------------------------------
+Goal: talk to DogC from Telegram, e.g. /status, /devices, /scan, and
+"Trust" / "Ignore" buttons right under an alert.
+
+How Telegram works for a bot: DogC has to ASK Telegram for new messages
+(getUpdates). Every question is an HTTPS request: TLS needs ~40-50 KB of free
+RAM for a few seconds, the same cost as sending an alert.
+
+Sketch:
+  - Poll getUpdates with long polling OFF (a short request), not all the time:
+      * every 60 s for 10 minutes after an alert was sent (the user is likely
+        to answer / press a button then)
+      * every 5-10 min otherwise, or only when the user sends /wake? (to decide)
+      * never while RAM is low (same memory guard as Telegram sends)
+  - Keep the last update_id in NVS ("tg_upd") and ask with offset=last+1, so a
+    message is handled once, also after a restart.
+  - Accept messages ONLY from the paired chat id (tgChatId). Ignore everyone else.
+  - Commands (plain English answers, emoji, like the dashboard):
+      /status   what DogC is doing, last checks, alerts today
+      /devices  network devices, unknown first
+      /scan     run a network scan now (Scheduler, as the dashboard button)
+      /ports    router ports verdict
+      /help     the list
+  - Inline buttons on alerts (reply_markup inline_keyboard, callback_query):
+      new unknown device -> [✅ Trust] [🙈 Ignore for a week]
+      callback data must be short (64 bytes): "t:AABBCCDDEEFF"
+      answerCallbackQuery so the button stops spinning
+  - Big JSON answers: read getUpdates with limit=3 and only the fields needed
+    (stream parse, like the UPnP XML reader), never the whole body in RAM.
+  - Risks: RAM (TLS), the bot token leaking = someone could command DogC
+    -> chat id check is mandatory; no command may change Wi-Fi / passwords.
+  - Measure first on the C3 with the radar on: free heap + largest block.
+
+
+2. FAKE ROUTER CHECK, ACTIVE PROBE (experimental, on request only)
+------------------------------------------------------------------
+"🔍 Check now" in Advanced Security > Fake Router Check sends a DHCPDISCOVER
+and listens 4 s. It shares UDP port 68 with DogC's own DHCP client by
+setting SOF_REUSEADDR on that lwIP pcb for those seconds, then restores it.
+To confirm on real boards: DogC stays connected after the check, and the
+router's answer is seen. If a board loses Wi-Fi, remove the button.
+Known limit: a server that answers by unicast instead of broadcast is missed.
+Never run it automatically (user's decision).
+
+
+3. DECISIONS TO KEEP
+--------------------
+  - One DogC per home: no sharing of lists through the NAS /Shared folder
+    (removed for privacy).
+  - The online check (is DogC alive?) is done BY THE NAS (ESP-NOW unicast
+    ping + HTTP GET /generate_204), DogC sends no heartbeat/state.
+  - Settings saved on the NAS never include: Wi-Fi name/password, dashboard
+    password, Telegram token and chat id, Bitcoin node address, dog name.
+  - Telegram-only: alert features (Bitcoin, honeypot, canary, DoS, MITM, Evil
+    Twin, DNS, night watch, Bluetooth watch). Work without Telegram: UPnP,
+    risky services on devices, fake router check (dashboard + logs).
+  - No active deauth test, no promiscuous mode.
+
+
+4. FIRMWARE SIZE
+----------------
+  - 2026-11-29: about 2.0 MB on the C3. Partitions (partitions_dogc.csv): program
+    2.5 MB (~76% used), files 1.375 MB. The Wi-Fi,
+    TCP/IP, TLS and Bluetooth libraries of the core are ~1.7 MB; DogC's own
+    code ~0.4 MB.
+  - Web pages are in web/*.html and stored gzipped (tools/build_web.py runs
+    before every build): 62 KB -> 22 KB.
+  - Avoid sscanf / iostream / std::regex: each pulls in big parts of the C/C++
+    library (sscanf alone was 16 KB).
+  - The CA bundle for HTTPS (link checker, mempool.space) is ~67 KB. A
+    "common CAs" bundle (gen_crt_bundle.py, ~40 roots) would save ~40 KB, but
+    some websites with rare CAs would show "certificate not trusted". Not done.
+  - OTA updates would need two app slots (~1.9 MB each on 4 MB flash): today's
+    firmware doesn't fit. Only with 8 MB flash, or a much smaller build.
+
+
+5. SERVER (micro NAS / QuasiOS) GAPS FOUND WHILE TESTING
+---------------------------------------------------------
+  All three fixed on 2026-11-29:
+  - A removed or HTTP-re-paired board got silence: now the NAS answers UNPAIRED
+    and DogC shows "pair it again" (sim scenario "removed").
+  - PAIR_NO is now cached like PAIR_OK: a repeated request gets the same
+    refusal and a wrong PIN is counted once.
+  - nas_espnow.h header comment now says /.sys/devices/<name>.
+
+
+6. TESTS ON THE PC (run before flashing)
+----------------------------------------
+  python3 tools/web_check/check.py          web pages: JS syntax + element ids
+  tools/nas_sim/build.sh && ./nas_sim       DogC <-> NAS (real code both sides)
+  tools/upnp_sim/build.sh                   then ./upnp_sim ./lan_sim ./dhcp_sim

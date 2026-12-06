@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DogC: install and update over USB</title>
+<!--
+  DogC web installer: install or update DogC on an ESP32-C3 / S3 board over the USB cable,
+  from Chrome or Edge (Web Serial, esptool-js). Published on GitHub Pages by
+  .github/workflows/pages.yml, which puts the files of the latest release next to it, in
+  fw/<board>/ (fw/release.json lists them; tools/pages_site.py builds it).
+  It writes the bootloader, the partition table, DogC and the DogC Updater. Settings,
+  Wi-Fi and lists stay, unless "Erase" is ticked.
+  Copyright 2026 Zapirio. Licensed under the Apache License, Version 2.0.
+-->
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--txt:#e8eaf0;--mut:#9aa3b2;--acc:#38bdf8;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6em;margin:0 0 4px}h1 span{color:var(--acc)}.lead{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.big{font-weight:600;font-size:1.1em;margin:0 0 6px}.mut{color:var(--mut)}.small{font-size:.88em}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.kv span:first-child{color:var(--mut)}.kv b{text-align:right}
+button,select{font:inherit;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--line);color:var(--txt)}
+select{width:100%;margin:6px 0}
+button.pri{background:var(--acc);color:#04121c;font-weight:600}
+button:disabled{opacity:.45;cursor:default}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0}.ok{background:#14301f;color:var(--ok)}.bad{background:#3a1717;color:#fecaca}.inf{background:#13283a;color:#bae6fd}.wrn{background:#3a2e10;color:#fde68a}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0}label.chk input{margin-top:5px}
+.hide{display:none!important}code{background:#0b0d11;padding:1px 5px;border-radius:5px}
+pre{background:#0b0d11;border-radius:10px;padding:10px;max-height:220px;overflow:auto;font-size:.8em;white-space:pre-wrap;margin:8px 0 0}
+details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
+#foot{text-align:center;margin-top:20px}#foot a{display:inline-block;margin:4px 6px;text-decoration:none}
+.shop{background:var(--acc);color:#04121c!important;font-weight:600;padding:9px 16px;border-radius:10px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>🐶 <span>DogC</span> over USB</h1>
+<p class="lead">Install DogC on an ESP32 board, or update it, with the USB cable. Nothing to install on the computer.</p>
+
+<div id="nows" class="msg bad hide">This page needs <b>Chrome</b> or <b>Edge</b> on a computer (Windows, macOS, Linux, ChromeOS): it talks to the board with Web Serial, which Firefox, Safari and phones don't have.</div>
+
+<div class="card"><div class="big">Latest version</div><div id="rel" class="mut">Loading...</div></div>
+
+<div class="card">
+ <div class="big">1. Choose the board</div>
+ <select id="board"></select>
+ <p class="mut small" id="bhelp"></p>
+</div>
+
+<div class="card">
+ <div class="big">2. Connect it</div>
+ <p class="mut small">Plug the board into this computer with a data USB cable (some cables only charge) and close any serial monitor that uses it.
+  Press <b>Install</b> and choose its port: <i>USB JTAG/serial debug unit</i> for the SuperMini boards, <i>USB-SERIAL CH340</i>, <i>CP210x</i> or similar for the others.</p>
+ <label class="chk"><input type="checkbox" id="erase"><span>Erase the board first <span class="mut small">(settings, Wi-Fi, lists and logs: DogC starts as new. Use it for a board that had another firmware or doesn't start.)</span></span></label>
+ <div class="btns"><button class="pri" id="bins" onclick="doInstall()">Install</button></div>
+ <p class="mut small">Already have DogC? This updates it: settings, Wi-Fi and lists stay. DogC can also update itself, without a cable: <i>System › Update</i> in its dashboard.</p>
+</div>
+
+<div class="card hide" id="workc">
+ <div class="big" id="wt">Working...</div>
+ <div class="bar"><i id="wb"></i></div><div class="mut small" id="ws"></div>
+ <div id="wm"></div>
+ <p class="small wrn msg" id="wwarn">Don't unplug the board and don't close this page.</p>
+</div>
+
+<div class="card small">
+ <details><summary>Log</summary><pre id="log"></pre></details>
+ <details><summary>It doesn't connect?</summary>
+  <ul>
+   <li>Hold the board's <b>BOOT</b> button, press and release <b>RESET</b> (or plug the cable in while holding BOOT), release BOOT, then press Install again.</li>
+   <li>On Windows a CH340 board may need its driver (search "CH340 driver").</li>
+   <li>With <b>esptool</b> instead: every release has a <code>dogc-usb-&lt;board&gt;.zip</code> with the files and their addresses (README.txt inside).</li>
+  </ul>
+ </details>
+ <p class="mut">DogC is open source (Apache 2.0): <a href="https://github.com/Zapirio/DogC">github.com/Zapirio/DogC</a>.
+  Flashing uses <a href="https://github.com/espressif/esptool-js">esptool-js</a> by Espressif (Apache 2.0).
+  Use DogC only on networks you own or are allowed to check.</p>
+</div>
+<footer id="foot">
+ <a class="shop" href="https://www.zapirio.com/esp32-shop/" target="_blank" rel="noopener">🛒 Shop: ESP32 boards, gadgets and 3D-print files</a><br>
+ <a href="https://www.youtube.com/@Zapirio" target="_blank" rel="noopener">▶ YouTube</a>
+ <a href="https://t.me/zapirio" target="_blank" rel="noopener">✈ Telegram</a>
+ <a href="https://github.com/Zapirio" target="_blank" rel="noopener">&lt;/&gt; GitHub</a>
+ <a href="https://brev.link/donation" target="_blank" rel="noopener">❤ Donate</a>
+</footer>
+</div>
+
+<script type="module">
+import { ESPLoader, Transport } from "./esptool-js/bundle.js";
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const log = t => { const l = $("log"); l.textContent += t + "\n"; l.scrollTop = 1e9; };
+let REL = null, BUSY = false;
+
+const BOARDS = {
+  "esp32-c3-standard":  { name: "ESP32-C3 DevKitM-1 and other C3 boards with a USB-serial chip", chip: "ESP32-C3",
+                          help: "The usual C3 development boards: a USB-serial chip (CH340, CP2102) next to the USB socket." },
+  "esp32-c3-supermini": { name: "ESP32-C3 SuperMini", chip: "ESP32-C3",
+                          help: "The tiny C3 board with the USB socket wired straight to the chip (no USB-serial chip). Lower Wi-Fi power, for its small antenna." },
+  "esp32-s3-supermini": { name: "ESP32-S3 SuperMini", chip: "ESP32-S3",
+                          help: "The tiny S3 board (RGB LED on GPIO48)." },
+};
+
+// esptool-js checks the flash after writing with MD5
+function md5(u8) {
+  const K = new Uint32Array(64), S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  const n = u8.length, tot = ((n + 8 >>> 6) + 1) * 64, b = new Uint8Array(tot);
+  b.set(u8); b[n] = 0x80;
+  const dv = new DataView(b.buffer);
+  dv.setUint32(tot - 8, (n * 8) >>> 0, true); dv.setUint32(tot - 4, Math.floor(n / 536870912) >>> 0, true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const M = new Uint32Array(16);
+  for (let o = 0; o < tot; o += 64) {
+    for (let j = 0; j < 16; j++) M[j] = dv.getUint32(o + j * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g; const r = i >> 4;
+      if (r == 0) { F = (B & C) | (~B & D); g = i; } else if (r == 1) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15; }
+      else if (r == 2) { F = B ^ C ^ D; g = (3 * i + 5) & 15; } else { F = C ^ (B | ~D); g = (7 * i) & 15; }
+      F = (F + A + K[i] + M[g]) >>> 0; A = D; D = C; C = B;
+      const s = S[r * 4 + (i & 3)]; B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const out = new DataView(new ArrayBuffer(16));
+  [a0, b0, c0, d0].forEach((v, i) => out.setUint32(i * 4, v, true));
+  return [...new Uint8Array(out.buffer)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function work(title) {
+  $("workc").classList.remove("hide"); $("wt").textContent = title; $("wm").innerHTML = ""; $("wwarn").classList.remove("hide");
+  bar(0, ""); $("workc").scrollIntoView({ behavior: "smooth" });
+}
+function bar(f, t) { $("wb").style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + "%"; if (t != null) $("ws").textContent = t; }
+function done(cls, html) { $("wm").innerHTML = `<div class="msg ${cls}">${html}</div>`; $("wwarn").classList.add("hide"); }
+function busy(b) { BUSY = b; $("bins").disabled = b || !REL; $("board").disabled = b; }
+
+function fillBoards() {
+  const s = $("board");
+  s.innerHTML = Object.entries(BOARDS).map(([id, b]) =>
+    `<option value="${id}"${REL && !REL.boards[id] ? " disabled" : ""}>${esc(b.name)}${REL && !REL.boards[id] ? " (not in this release)" : ""}</option>`).join("");
+  s.value = localStorage.dogcBoard && BOARDS[localStorage.dogcBoard] ? localStorage.dogcBoard : "esp32-c3-standard";
+  s.onchange = () => { localStorage.dogcBoard = s.value; $("bhelp").textContent = BOARDS[s.value].help; };
+  s.onchange();
+}
+
+async function loadRelease() {
+  try {
+    REL = await (await fetch("fw/release.json", { cache: "no-store" })).json();
+    $("rel").innerHTML = `<div class="kv"><span>DogC</span><b>${esc(REL.version)}</b></div>
+      <div class="kv"><span>Release</span><b><a href="${esc(REL.page)}" target="_blank" rel="noopener">${esc(REL.tag)}: what's new</a></b></div>`;
+  } catch (e) {
+    $("rel").innerHTML = `<span class="bad msg" style="display:block">Can't load the release files (fw/release.json). Try again later.</span>`;
+  }
+  fillBoards();
+  busy(false);
+}
+
+async function getFile(path, what) {
+  bar(0, "Downloading " + what + "...");
+  const r = await fetch("fw/" + path, { cache: "no-store" });
+  if (!r.ok) throw new Error(`can't download ${path} (${r.status})`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+window.doInstall = async () => {
+  if (BUSY || !REL) return;
+  const id = $("board").value, B = BOARDS[id], R = REL.boards[id];
+  if (!R) return;
+  const erase = $("erase").checked;
+  if (erase && !confirm("Erase the board? Settings, Wi-Fi, lists and logs are deleted: DogC starts as new.")) return;
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { return; }
+  busy(true); work("Installing DogC " + REL.version);
+  let transport = null;
+  try {
+    const files = [];
+    for (const f of R.flash) files.push({ address: parseInt(f.addr, 16), data: await getFile(id + "/" + f.file, f.file) });
+    bar(0, "Connecting to the chip's bootloader...");
+    transport = new Transport(port, false);
+    const term = { clean() { }, writeLine(t) { log(t); }, write(t) { log(t); } };
+    const loader = new ESPLoader({ transport, baudrate: 460800, terminal: term, debugLogging: false });
+    const chip = await loader.main();
+    log("chip: " + chip);
+    if (!chip.toUpperCase().startsWith(B.chip)) throw new Error(`this board is an ${chip}, not an ${B.chip}: choose the right board above`);
+    const tot = files.reduce((s, f) => s + f.data.length, 0), before = [0];
+    files.forEach((f, i) => before.push(before[i] + f.data.length));
+    if (erase) bar(0, "Erasing the board...");
+    await loader.writeFlash({
+      fileArray: files, flashMode: "keep", flashFreq: "keep", flashSize: "keep", eraseAll: erase, compress: true,
+      reportProgress: (i, w, t) => { const f = (before[i] + w / t * files[i].data.length) / tot; bar(f, `Writing ${R.flash[i].file}... ${Math.round(f * 100)}%`); },
+      calculateMD5Hash: img => md5(img),
+    });
+    bar(1, "Written and checked. Restarting the board...");
+    await loader.after("hard_reset");
+    await transport.disconnect(); transport = null;
+    done("ok", `<b>DogC ${esc(REL.version)} is installed.</b> It starts in a few seconds.<br><br>` +
+      (erase ? first() : `If it already had DogC, it comes back on its Wi-Fi with its settings: open <b>http://&lt;its name&gt;.local</b> or <a href="http://dogc.local">http://dogc.local</a>. ` +
+       `If it didn't have DogC, set it up: ${first()}`) +
+      `<br><br>If nothing happens, press the board's RESET button or unplug it and plug it back.`);
+  } catch (e) {
+    log("install: " + (e && e.message || e));
+    let m = esc(e && e.message || e);
+    if (/open|select|port|timed? ?out|Failed to connect|sync/i.test(m)) m += ". If it keeps failing: hold the board's BOOT button, press and release RESET, release BOOT, then Install again.";
+    done("bad", `<b>Not installed:</b> ${m}`);
+  }
+  if (transport) { try { await transport.disconnect(); } catch (e) { } }
+  busy(false);
+};
+const first = () => `connect your phone to the Wi-Fi <b>DogC-Setup</b> (password <code>Fido123456</code>): the setup page opens by itself (otherwise open <a href="http://192.168.4.1">http://192.168.4.1</a>). Give DogC a name, a password and your home Wi-Fi.`;
+
+if (!("serial" in navigator)) { $("nows").classList.remove("hide"); }
+busy(true);
+loadRelease().then(() => { if (!("serial" in navigator)) $("bins").disabled = true; });
+</script>
+</body>
+</html>

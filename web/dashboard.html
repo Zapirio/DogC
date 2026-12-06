@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DogC Console</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:12px;font-size:17px}
+.wrap{max-width:520px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+h1{margin:0;font-size:26.5px;color:#38bdf8}
+.badge{font-size:15px;padding:3px 9px;border-radius:99px;border:1px solid #334155;color:#22c55e;white-space:nowrap}
+.badge.busy{color:#fbbf24}.badge.off{color:#f87171}
+.res{display:grid;grid-template-columns:auto 1fr auto;gap:5px 9px;align-items:center;font-size:15px;color:#94a3b8;margin-bottom:12px}
+.res b{color:#cbd5e1;font-weight:600;text-align:right}
+.bar{height:8px;background:#1e293b;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#22c55e}
+.card,details{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px}
+h2{margin:0 0 6px;font-size:19px;display:flex;justify-content:space-between;align-items:baseline}
+summary{font-size:19px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #334155}
+details.help{background:#0f172a;margin:10px 0;padding:8px 10px}
+details.help summary{font-size:16px;color:#38bdf8}
+.sub{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;margin-top:12px}
+.meta{font-size:15px;color:#94a3b8;font-weight:400;text-align:right}
+.left{text-align:left}
+.note{font-size:16px;color:#cbd5e1;background:#0f172a;border-radius:8px;padding:8px 10px;margin:0 0 10px;line-height:1.45}
+.lock{color:#fbbf24}
+ul,ol{margin:0;padding:0;font-size:16.5px}
+ul{list-style:none}
+ol{padding-left:18px;color:#cbd5e1;line-height:1.5;margin-bottom:8px}
+li{display:flex;gap:7px;align-items:baseline;padding:7px 0;border-bottom:1px solid #273549}
+ol li{display:list-item;border:0;padding:2px 0}
+li:last-child{border:0}
+li .i{min-width:18px}
+li .t{color:#64748b;min-width:36px}
+li .s{font-weight:700;min-width:46px;color:#cbd5e1}
+li .c{flex:1;min-width:0;overflow-wrap:anywhere}
+.verdict{background:#0f172a;border:1px solid #334155;border-left:4px solid #22c55e;border-radius:8px;padding:9px 11px;font-size:17px;margin:6px 0 10px}
+.grp{margin:14px 0 6px;padding-top:8px;border-top:1px solid #1e293b}
+.verdict.l1{border-left-color:#fbbf24}.verdict.l2{border-left-color:#ef4444}
+.ban{display:flex;gap:8px;align-items:flex-start;background:#0f172a;border:1px solid #334155;border-left:4px solid #fbbf24;border-radius:8px;padding:9px 11px;margin:0 0 10px;font-size:16px;line-height:1.45}
+.ban.l2{border-left-color:#ef4444}.ban p{margin:0;flex:1;white-space:pre-line}.ban b{display:block;margin-bottom:2px}
+.ban button{background:none;border:0;color:#94a3b8;font-size:20.5px;padding:0 4px;margin:0;width:auto;cursor:pointer}
+input[type=text],input[type=password],input:not([type]){width:100%;padding:10px 11px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:17px;margin-bottom:8px}
+button{width:100%;padding:11px;border:0;border-radius:8px;background:#0284c7;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+button.sec{background:#334155}
+button.danger{background:#dc2626}
+button.x{width:auto;padding:4px 10px;margin-left:6px;background:#334155}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:8px;gap:8px}
+.row input{margin:0}
+.two{display:flex;gap:6px}
+label.opt{display:flex;gap:10px;align-items:flex-start;font-size:17px;padding:8px 0;border-bottom:1px solid #273549;cursor:pointer}
+label.opt:last-of-type{border:0}
+label.opt input{margin-top:3px}
+label.opt div{flex:1}
+label.opt span{font-size:15px;color:#94a3b8;display:block;margin-top:3px;line-height:1.4}
+label.opt em{font-style:normal;font-size:15px;float:right;color:#cbd5e1}
+p{font-size:16px;color:#94a3b8;margin:0 0 8px;line-height:1.45}
+a{color:#38bdf8}
+code{color:#38bdf8}
+select{padding:7px 9px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:17px}
+input[type=checkbox],input[type=radio]{width:18px;height:18px}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:14px;margin-top:3px}
+.sig i{width:4px;background:#334155;border-radius:1px}
+.sig i.on{background:#38bdf8}
+/* Footer: the shop and the links that keep the project going (as in QuasiOS) */
+#foot{margin:26px 0 10px;text-align:center}
+.shop{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;padding:16px;border-radius:14px;background:#ffd60a;color:#000;font-weight:800;font-size:1.1em;text-decoration:none;box-shadow:0 0 18px #ffd60a55}
+.shop span{font-size:1.3em}.shop:active{filter:brightness(1.1)}
+.soc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.soc a{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid #475569;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600}
+.soc a.yt{color:#ff4040;border-color:#ff4040}.soc a.tg{color:#2aabee;border-color:#2aabee}.soc a.gh{color:#38bdf8;border-color:#38bdf8;font-weight:800}.soc a.don{color:#ff4f8b;border-color:#ff4f8b}
+.made{margin-top:14px;font-size:13px;color:#64748b}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>🐶 <span id="name">DogC</span></h1><span class="badge" id="badge">Connecting…</span></header>
+<div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Vulnerability. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
+<div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it from <a href="#" onclick="openFw();return false">System › Update</a>: about 2 minutes, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
+<div class="ban" id="rsBan" hidden><p><b>📶 DogC can't reach its Wi-Fi</b><span>It tries <b id="rsSsid"></b> again by itself<span id="rsWhy"></span>. If that Wi-Fi changed (new name or password, another router), choose the right one in <a href="#" onclick="openWifi();return false">System › Wi-Fi</a>.</span></p><button title="Close" aria-label="Close" onclick="rsClose()">✕</button></div>
+<div class="ban" id="wsBan" hidden><p><b>📶 Your Wi-Fi security</b><span id="wsTxt"></span></p><button title="Close" aria-label="Close" onclick="wsClose()">✕</button></div>
+<div class="res">
+  <span>CPU</span><div class="bar"><i id="cpuBar"></i></div><b id="cpuTxt">-</b>
+  <span>RAM</span><div class="bar"><i id="ramBar"></i></div><b id="ramTxt">-</b>
+  <span>Storage</span><div class="bar"><i id="fsBar"></i></div><b id="fsTxt">-</b>
+</div>
+
+<div class="card"><h2>Activity</h2><ul id="act"><li>Loading…</li></ul></div>
+<div class="card"><h2>Alerts <span class="meta" id="alN"></span><button class="x" id="alClr" hidden onclick="clearAlerts()" style="float:right">Clear</button></h2><ul id="alr"><li>Loading…</li></ul></div>
+
+<details class="sec" id="d-tg"><summary>📲 Telegram Alerts <span class="meta" id="tgS"></span></summary>
+<p class="note">Get alerts on your phone the moment something happens. Bitcoin Watch, the Bluetooth watch and the instant alerts in Advanced Security need Telegram: they are useful only if you're warned right away. Everything else works without it.<br><br>🛡️ Alerts are never lost: if your internet goes down they wait safely (even through a restart) and arrive later with the time they happened. Danger alerts ring your phone, "all good" messages arrive silently.</p>
+<label class="opt"><input type="checkbox" data-k="checkin" onchange="tog(this)"><div><b>📅 Daily check-in</b><em id="cChk"></em><span>A short, silent "still guarding" message every morning, plus one when DogC restarts. If it ever stops arriving, you know DogC may be off or disconnected.</span></div></label>
+<p id="tgInfo" class="meta left"></p>
+<p>Create a bot with <b>@BotFather</b> (send <code>/newbot</code>), paste its token below, then send the code shown here to your bot.</p>
+<input id="tok" placeholder="123456789:ABCdef..." autocomplete="off">
+<button onclick="pair()">🔗 Pair bot</button>
+<pre id="tgBox" class="verdict" style="white-space:pre-wrap" hidden></pre>
+</details>
+
+<details class="sec" id="d-lan"><summary>🛡️ Network Devices <span class="meta" id="lanS"></span></summary>
+<p class="note">DogC regularly lists the devices connected to your home network. Mark the ones you know as <b>trusted</b>: you'll be warned when a new, unknown one shows up.</p>
+<div class="row">Automatic scan<input type="checkbox" data-k="arp" onchange="tog(this)"></div>
+<p class="meta left" id="lanAt">Loading…</p>
+<ul id="dev"></ul>
+<p></p>
+<button id="trustAll" hidden onclick="trustAll()">✓ Trust all unknown devices</button>
+<details class="help"><summary>❓ How do I find out what a device is?</summary>
+<p>DogC asks names to your router, to Windows PCs and to Apple/Linux devices. Not every device answers, so some only show their maker or <i>Private MAC</i>.</p>
+<ol>
+<li>Open your router page: <a id="gwLink" target="_blank" rel="noopener">router</a> (the password is often on a sticker under the router).</li>
+<li>Find a page called <i>Connected devices</i>, <i>Device list</i>, <i>DHCP clients</i> or <i>Home network</i>.</li>
+<li>Look for the same <b>MAC address</b> or IP shown here: the router lists the device name next to it.</li>
+<li>Come back, press <b>Trust</b> and give it a name you will recognize.</li>
+</ol>
+<p><b>Private MAC (phone/PC):</b> phones and laptops use a random address for each Wi-Fi. On the phone, open the Wi-Fi settings of your network: the address shown there is the one listed here.</p>
+<p><b>Still unsure?</b> Turn off Wi-Fi on one device at a time: the one that disappears at the next scan is it.</p>
+</details>
+<p style="margin-top:12px"><b>Trusted devices</b></p>
+<ul id="wl"></ul>
+<p></p>
+<input id="wlMac" placeholder="MAC (e.g. AA:BB:CC:11:22:33)">
+<input id="wlName" placeholder="Name (e.g. Anna's phone)">
+<button onclick="addWl()">+ Trust device</button>
+</details>
+
+<details class="sec" id="d-ble"><summary>📡 Bluetooth Radar <span class="meta" id="bleS"></span></summary>
+<p class="note">Shows the Bluetooth devices around DogC: phones, earbuds, watches, tracker tags… DogC only listens, it never connects to them.<br><br>With the <b>watch</b> on, DogC quietly remembers the devices that keep coming back and warns you on Telegram when an unknown one is very close. Devices you trust are ignored.<br><br>💡 Off by default. Once you turn it on, DogC looks around every 5 minutes (you can change it below): it switches Bluetooth on only for about a second (the blue light turns on), then off again, so the memory and the Wi-Fi are free the rest of the time. While it listens, DogC's other checks wait.</p>
+<div class="row"><b>📡 Bluetooth radar</b><input type="checkbox" data-k="radar" onchange="tog(this)"></div>
+<div id="bleBody" hidden>
+<p class="meta left" id="bleAt">Loading…</p>
+<ul id="bleList"></ul>
+<div class="sub">
+<div class="row"><b>👁️ Watch &amp; alerts</b><input type="checkbox" data-k="ble" onchange="tog(this)"></div>
+<p class="lock tgOnly">🔒 Requires Telegram alerts. The list above works anyway.</p>
+<div class="row">Look around every<select id="bleEvery"></select></div>
+<div class="row">Alert me when closer than<select id="bleNear"></select></div>
+<div class="row">Ignore devices farther than<select id="bleFar"></select></div>
+<button onclick="saveBle()">Save</button>
+<p class="meta left" id="bleInfo" style="margin-top:8px"></p>
+</div>
+<details class="help"><summary>❓ How does it work?</summary>
+<p><b>Distances are rough guesses.</b> They come from signal strength: walls, pockets and bodies make a device look farther than it is.</p>
+<p><b>Privacy addresses:</b> most phones show no name and change their Bluetooth address regularly. DogC shows them, but can't follow them, so it doesn't remember them.</p>
+<p><b>Fixed addresses:</b> a device without a name but with an address that doesn't change is checked for a while (in memory only). If it's still around later, DogC remembers it. People just walking by are never remembered.</p>
+<p><b>Tracker tags</b> (AirTag, Tile, SmartTag): a tag that isn't yours and stays near you can be used to follow someone. DogC warns you once it's clear it isn't just passing by.</p>
+<p>Devices not seen for a month are forgotten automatically.</p>
+</details>
+<details class="help" id="bleSaved" ontoggle="if(this.open)loadBleSaved()"><summary>💾 Remembered &amp; trusted devices <span class="meta" id="bleSavedN"></span></summary>
+<p><b>Trusted</b> (ignored by the watch)</p>
+<ul id="bleWl"></ul>
+<p style="margin-top:10px"><b>Remembered</b></p>
+<ul id="bleRec"></ul>
+<p></p>
+<button class="sec" onclick="bleForgetAll()">Forget all remembered devices</button>
+</details>
+</div>
+</details>
+
+<details class="sec" id="d-ports"><summary>🔌 Router Ports Vulnerability <span class="meta" id="portS"></span></summary>
+<p class="note">Your router can have "doors" (ports) open for services like its settings page or file sharing. Some are normal, some can be risky. DogC regularly checks the 60 most common ones and explains them in plain words.</p>
+<div class="row">Automatic quick check<input type="checkbox" data-k="ports" onchange="tog(this)"></div>
+<div class="verdict" id="portV">Loading…</div>
+<ul id="portList"></ul>
+<p class="meta left" id="portAt" style="margin-top:8px"></p>
+<div class="sub">
+<div class="row"><b>🐢 Deep scan (all 65,535 ports)</b><input type="checkbox" data-k="deep" onchange="tog(this)"></div>
+<p>Slowly checks all the other ports in the background, only when DogC has nothing else to do. A full round takes a long time (even a day or more), then it starts again. Progress is kept even after a restart.</p>
+<div class="bar" style="margin-bottom:6px"><i id="deepBar"></i></div>
+<p class="meta left" id="deepTxt"></p>
+<ul id="deepList"></ul>
+</div>
+<p class="meta left" style="margin-top:10px">These checks run inside your home: they show what your router offers to your own devices, not necessarily what is visible from the internet.</p>
+</details>
+
+<details class="sec" id="d-online"><summary>🌐 Online Ports Vulnerability <span class="meta" id="upS"></span></summary>
+<p class="note">Many apps and devices (game consoles, cameras, file sharing) ask your router to open a door from the internet by themselves, using UPnP. Anyone on the internet can then knock on that door. DogC regularly asks your router which doors are open and who opened them. It only reads: it never changes your router.<br><br>🔴 risky service (remote login, remote desktop, camera stream…) or a device you haven't trusted · ⚠️ worth a look. Works without Telegram too.</p>
+<div class="row">Automatic check<input type="checkbox" data-k="upnp" onchange="tog(this)"></div>
+<div class="verdict" id="upV">Loading…</div>
+<ul id="upList"></ul>
+<p class="meta left" id="upAt" style="margin-top:8px"></p>
+<p class="meta left" style="margin-top:10px">DogC sees the doors opened through UPnP. Some routers also list the ones you set up by hand in their settings, others don't.</p>
+</details>
+
+<details class="sec" id="d-links"><summary>🔗 Link Checking <span class="meta" id="linkS"></span></summary>
+<p class="note">DogC periodically checks your websites.<br>🔴 <b>Down</b>: it answers with an error like 404 (page not found) or 500 (server error), doesn't answer at all, or its security certificate has expired.<br>⚠️ <b>Needs attention</b>: it works, but its certificate expires soon or isn't trusted, or it's very slow.<br>Redirects are fine. With Telegram you get one message after each check, only when something changes.</p>
+<div class="row">Automatic check<input type="checkbox" data-k="links" onchange="tog(this)"></div>
+<p class="meta left" id="linkAt"></p>
+<ul id="linkList"></ul>
+<p></p>
+<input id="lkName" placeholder="Name (e.g. My shop)">
+<input id="lkUrl" placeholder="https://example.com">
+<button onclick="addLink()">+ Add link</button>
+</details>
+
+<details class="sec" id="d-btc"><summary>₿ Bitcoin Watch <span class="meta" id="btcS"></span></summary>
+<p class="note">Watch-only: DogC never sees your keys. It keeps an eye on your Bitcoin addresses and warns you on Telegram as soon as coins move, even before the transaction is confirmed, so you can react immediately.</p>
+<p class="lock tgOnly">🔒 Requires Telegram alerts. Set them up first.</p>
+<div class="row">Watch my addresses<input type="checkbox" data-k="btc" onchange="tog(this)"></div>
+<p><b>Where should DogC ask?</b></p>
+<label class="opt"><input type="radio" name="src" value="0" onchange="srcUi()"><div>🏠 <b>My own node</b> (recommended)<span>Your addresses never leave your home. Works with mempool on Umbrel, Start9, RaspiBlitz, myNode… Checked very often. Use the address you open in your browser, e.g. http://umbrel.local:3006.</span></div></label>
+<div id="nodeBox"><input id="btcUrl" placeholder="http://umbrel.local:3006"></div>
+<label class="opt"><input type="radio" name="src" value="1" onchange="srcUi()"><div>🌍 <b>Public mempool.space</b> (not recommended)<span>Works without a node, but mempool.space sees which addresses you keep checking and your home IP address: it can easily tell they're yours. (DogC checks it's really mempool.space, so nobody can fake your balance on the way.)</span></div></label>
+<div class="two"><button onclick="saveSrc()">Save</button><button class="sec" onclick="testSrc()">Test connection</button></div>
+<p id="btcTest" style="margin-top:8px"></p>
+<p style="margin-top:12px"><b>Watched addresses</b> <span class="meta" id="btcCount"></span></p>
+<ul id="btcList"></ul>
+<p></p>
+<input id="btcAddr" placeholder="Address (bc1…, 1… or 3…)">
+<input id="btcLabel" placeholder="Name (e.g. Savings)">
+<button onclick="addBtc()">+ Watch address</button>
+<p style="margin-top:8px">💡 Many wallets use a new address for every payment. Add the addresses you want to protect, e.g. your savings (cold storage) address.</p>
+</details>
+
+<details class="sec" id="d-adv"><summary>🧪 Advanced Security <span class="meta" id="advS"></span></summary>
+<p class="note">Extra protections that look for signs of an attack on your home network. Turn on the ones you want. The instant alerts warn you on Telegram the moment something looks wrong; the checks show their results here.</p>
+<p class="lock tgOnly">🔒 The instant alerts need Telegram: set it up first. The checks at the bottom work anyway.</p>
+<p class="grp">🚨 <b>Instant alerts</b> <span class="meta">need Telegram</span></p>
+<label class="opt"><input type="checkbox" data-k="trap" onchange="tog(this)"><div><b>🍯 Honeypot Trap</b><em id="cTrap"></em><span>Sets up two fake, old and "vulnerable" services on DogC: a remote login (Telnet) and a file server (FTP). Nobody in a normal home uses them, so if anyone touches them it's almost surely a hacked device or an intruder. You'll see who it was and what they typed. Network scanner apps (like Fing) trigger it too.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="canary" onchange="tog(this)"><div><b>🐤 Canary Login Page</b><em id="cCan"></em><span>A fake "device administration" login page, hidden on DogC. Nobody at home has a reason to open it. If an intruder finds it and tries to log in, they only get a dull error page, while you get an alert with who it was and the username and password they tried.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="health" onchange="tog(this)"><div><b>🌊 DoS Attack Detection</b><em id="cDos"></em><span>Keeps an eye on how your router responds. If it stops answering or gets very slow for a while, you get an alert: it can be a flood (DoS) attack, an overloaded network or an outage. If the connection drops completely, the alert arrives as soon as it's back.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="mitm" onchange="tog(this)"><div><b>🕵️ Man-in-the-middle Watchout</b><em id="cMitm"></em><span>Remembers your router and warns you if it suddenly answers from a different device: a sign someone may be intercepting your traffic (ARP poisoning). If you replace your router, turn this off and on.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="evil" onchange="tog(this)"><div><b>👯 Evil Twin Detector</b><em id="cEvil"></em><span>Warns you if a copy of your Wi-Fi name appears nearby, especially an open one: a trap to steal your Wi-Fi password. Your own router, mesh points and extenders are learned when you turn this on.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="dns" onchange="tog(this)"><div><b>🧭 DNS Hijack Check</b><em id="cDns"></em><span>Checks that a famous internet address still leads to the right place. If not, your router may be sending you to fake websites.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="night" onchange="tog(this)"><div><b>🌙 Unknown Device at Night</b><em id="cNight"></em><span>Between midnight and 6 in the morning, a device you haven't trusted that joins your Wi-Fi is a strong warning sign. DogC tells you right away (at most once a night per device). Trust your own devices in Network Devices to keep it quiet.</span></div></label>
+<p class="grp">🔍 <b>Checks</b> <span class="meta">also work without Telegram: results here and in the logs</span></p>
+<label class="opt"><input type="checkbox" data-k="lanp" onchange="tog(this)"><div><b>🚪 Risky Services on Your Devices</b><em id="cLanp"></em><span>Once a day DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="dhcp" onchange="tog(this)"><div><b>🎭 Fake Router Check</b><em id="cDhcp"></em><span>When a device joins your Wi-Fi, it asks "who gives me an address?" and your router answers. A fake device can answer first and pretend to be your router (rogue DHCP), to read and redirect the traffic. DogC checks who answered it, which router and which DNS it was given, and warns you if they change. It only looks, it sends nothing. If you replace your router, turn this off and on.</span></div></label>
+<div class="sub" id="dhBox" hidden><p><b>🔍 Look for fake routers now</b> <span class="meta">🧪 experimental</span></p>
+<p class="meta left">DogC asks the network "who gives me an address?", like a phone joining your Wi-Fi, and listens for a few seconds to who answers. It takes no address and changes nothing. It's still being tested: if DogC loses its Wi-Fi connection right after, don't use it again and let us know.</p>
+<button class="sec" onclick="dhProbe()">🔍 Check now</button><p id="dhRes" style="margin-top:8px"></p></div>
+<div class="sub" id="advBox" hidden><ul id="advInfo"></ul></div>
+</details>
+
+<details class="sec" id="d-nas"><summary>🗄️ NAS Backup · QuasiPC <span class="meta" id="nasS"></span></summary>
+<p class="note">✅ <b>Compatible with QuasiPC</b> (the micro NAS running QuasiOS, its <i>ESP Server</i>).<br><br>Keeps DogC's history on your QuasiPC, wirelessly: nothing to set up on your router. DogC has little memory, the NAS has a microSD card: the NAS is the archive.<br><br>📝 Every activity, alert and Telegram message goes into a daily log on the NAS. Danger alerts 🔴 go out right away. If the NAS is off or busy, everything waits safely inside DogC and arrives later.<br>💾 Your lists (trusted devices, links, Bitcoin addresses, Bluetooth devices) and your settings (which checks are on, Bluetooth radar settings) are copied a few minutes after you change them (and checked once a day), and you can bring them back after a reset. Passwords, your Wi-Fi name, Telegram details and your Bitcoin node address never leave DogC.<br><br>💡 Optional: while it's off, DogC uses no memory for it.</p>
+<div class="row"><b>🗄️ Save to my NAS</b><input type="checkbox" id="nasOn" onchange="nasOp({op:'on',v:this.checked?1:0})"></div>
+<div id="nasBody" hidden>
+<div id="nasPairBox">
+<p><b>Pair with the NAS</b> (only once)</p>
+<ol><li>Open the NAS page and go to <i>Apps › ESP Server</i>. If it's off, press <b>Turn on</b>.</li><li>Press <b>Pair a device</b> (leave <b>Send</b> ticked): the NAS shows a 6-digit PIN.</li><li>Type the PIN here and press Pair.</li></ol>
+<input id="nasPin" inputmode="numeric" maxlength="6" placeholder="PIN (6 digits)" autocomplete="off">
+<button onclick="nasPair()">🔗 Pair</button>
+<p class="meta left" style="margin-top:6px">If the NAS uses its own hotspot, DogC leaves your Wi-Fi for a few seconds to find it: this page reconnects by itself.</p>
+</div>
+<div id="nasLinked">
+<div class="sub" id="nasAskBox" hidden>
+<p>🗂️ <b>The NAS already keeps <span id="nasAskN"></span> list(s) for this DogC</b>, saved before (by this DogC before a reset, or by an older one with the same name). What should happen?</p>
+<button onclick="nasRestore(true)">♻️ Bring them back here</button>
+<button class="sec" onclick="nasKeep()">⬆️ Keep this DogC's lists</button>
+<p class="meta left" style="margin-top:6px">Bring them back: DogC's lists and settings are replaced by the NAS copy, then DogC restarts. Keep: the NAS copy is replaced by this DogC's lists and settings.</p>
+</div>
+<ul id="nasInfo"></ul>
+<p></p>
+<div class="sub" id="nasStsBox">
+<div class="row"><b>📟 Stats on QuasiPC's screen</b><input type="checkbox" id="nasSts" onchange="nasOp({op:'stats',v:this.checked?1:0})"></div>
+<p class="meta left">Sends DogC's CPU, memory and flash use every 15 s, so QuasiPC can show them on its screen instead of its own (on QuasiPC: <i>Apps › Remote Stats</i>, pick this DogC). Off by default. It never gets in the way: it waits while DogC runs a check, a scan or Bluetooth, goes after logs and backups, and switches the radio link off right after each send. While DogC is busy, QuasiPC simply shows its own figures.</p>
+<p id="nasStsSt" class="meta left"></p>
+</div>
+<div class="sub" id="nasCmdBox">
+<div class="row"><b>🎛️ Commands from QuasiPC</b><input type="checkbox" id="nasCmd" onchange="nasOp({op:'cmd',v:this.checked?1:0})"></div>
+<p class="meta left">Lets <b>Q Automate</b> on your QuasiPC start a check on DogC or ask it how things are, in its rules (e.g. <i>every hour ask DogC "devices"</i>, <i>if the answer is &gt;20 notify me</i>). Off by default. Safe: nothing can change DogC's Wi-Fi, passwords, lists or Telegram.</p>
+<p id="nasCmdSt" class="meta left"></p>
+<details class="help"><summary>❓ What can QuasiPC ask?</summary>
+<p>On QuasiPC: <i>Apps › ESP Server</i>, turn on <b>Commands</b> for this DogC; then <i>Q Automate › Connections</i>, turn on <b>Commands and questions to devices</b>.</p>
+<p><b>Commands</b> (Send a command to a device): <code>backup</code> copy the lists now · <code>check-links</code> · <code>check-ports</code> · <code>check-bitcoin</code> (only if that check is on) · <code>note</code> writes its text in DogC's activity log.</p>
+<p><b>Questions</b> (Ask a device): <code>status</code> what DogC is doing · <code>alerts</code> alerts since start · <code>devices</code> devices on your network · <code>bluetooth</code> Bluetooth devices nearby · <code>router</code> router answer time (ms) · <code>memory</code> free memory (KB) · <code>uptime</code> minutes since start.</p>
+<p>DogC asks QuasiPC for them every 5 minutes, and at once when it talks to QuasiPC anyway: a command can take a few minutes to arrive.</p>
+</details>
+</div>
+<div class="two" id="nasBtns"><button onclick="nasOp({op:'backup'}).then(()=>$('nasMsg').textContent='✅ Sending everything to the NAS…')">💾 Back up now</button><button class="sec" onclick="nasRestore(false)">♻️ Restore</button><button class="sec" onclick="nasUnpair()">Unpair</button></div>
+</div>
+<p id="nasMsg" style="margin-top:8px"></p>
+<details class="help"><summary>❓ Where are my files on the NAS?</summary>
+<p>On the NAS page open <i>Settings › Devices</i> and press 📁 next to <b><span id="nasDir">DogC</span></b>. Inside:</p>
+<ol><li><b>logs</b>: one file per day with everything DogC saw and did.</li><li><b>files</b>: the latest copy of each list, and <i>settings.txt</i> with the settings.</li></ol>
+<p><b>♻️ After a reset:</b> set DogC up again with <b>the same name</b> as before (the NAS keeps its copy under that name), turn on NAS Backup and pair it: DogC offers to bring everything back. You type the Wi-Fi and Telegram details yourself: they are never saved on the NAS.</p>
+<p>Only the NAS owner can see them: people not logged in on the NAS don't see this folder.</p>
+<p><b>The NAS doesn't answer?</b> It may be off, too far, have its ESP Server turned off, or be running one of its apps (like Blue Radar): DogC keeps everything and tries again later.</p>
+<p><b>Not QuasiPC?</b> NAS Backup speaks QuasiPC's ESP-NOW protocol: it works with a QuasiPC (QuasiOS), not with other NAS brands.</p>
+<p><b>"Not allowed to save"?</b> The NAS owner decides what each board may do: on the NAS page, <i>Settings › Devices</i>, turn on <b>Send</b> next to this DogC.</p>
+</details>
+</div>
+</details>
+
+<details class="sec" id="d-sys"><summary>⚙️ System</summary>
+<p id="sysInfo"></p>
+<div class="sub">
+<p><b>🐶 Name &amp; password</b></p>
+<p>The name appears at the top of this page, in your Telegram messages and in this page's address: e.g. "Fido" → <b>http://fido.local</b> (http://dogc.local keeps working too). The password is the one you use to open this page.</p>
+<input id="idName" placeholder="Name (e.g. Fido)" maxlength="24">
+<input id="idNew" type="password" placeholder="New password (leave empty to keep it)" autocomplete="new-password">
+<input id="idNew2" type="password" placeholder="Repeat the new password" autocomplete="new-password">
+<input id="idCur" type="password" placeholder="Current password (needed to save)" autocomplete="current-password">
+<button onclick="saveIdentity()">Save</button>
+<p id="idMsg" style="margin-top:8px"></p>
+</div>
+<div class="sub" id="wfBox">
+<p><b>📶 Wi-Fi</b></p>
+<p id="wfNow" class="meta left"></p>
+<div class="two"><select id="wfSel" onchange="if(this.value)$('wfSsid').value=this.value"><option value="">Choose a Wi-Fi…</option></select><button class="sec" onclick="wfScan()">↻ Scan</button></div>
+<input id="wfSsid" placeholder="Wi-Fi name" maxlength="32" autocomplete="off">
+<input id="wfPass" type="password" placeholder="Wi-Fi password (empty if it has none)" autocomplete="new-password">
+<input id="wfCur" type="password" placeholder="DogC password (needed to save)" autocomplete="current-password">
+<button onclick="saveWifi()">Save and restart</button>
+<p id="wfMsg" style="margin-top:8px"></p>
+<p class="meta left">DogC restarts on the new Wi-Fi: open this page again at its address (it's in the Wi-Fi router's list too). If it can't reach its Wi-Fi for 2 minutes, DogC turns on a hotspot of its own: <b>DogC-Rescue</b>, with the same password as that Wi-Fi, when it already worked with it; otherwise <b>DogC-Setup</b>, password <b>Fido123456</b> (as at the first setup). Connect the phone to it, this page opens: log in and change the Wi-Fi here. The hotspot goes away once the Wi-Fi works again.</p>
+</div>
+<div class="sub" id="fwBox">
+<p><b>⬆️ Update</b></p>
+<p id="fwNow" class="meta left">…</p>
+<div class="two"><button class="sec" id="fwChk" onclick="fwCheck()">🔍 Check now</button><button id="fwIns" onclick="fwInstall()" disabled>⬆️ Install</button></div>
+<p id="fwMsg" style="margin-top:8px"></p>
+<details class="help"><summary>❓ How does it work?</summary>
+<p>DogC looks for a new version on GitHub once a day and tells you here (and on Telegram). <b>Install</b> downloads a small updater, DogC restarts into it, the updater downloads the new DogC from GitHub, checks it and starts it: about 2 minutes, then open this page again. Settings, Wi-Fi, lists and logs stay. If the download can't start, the old DogC comes back by itself.</p>
+<p>With a cable instead: the web installer, <a href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">zapirio.github.io/DogC</a> (Chrome or Edge on a computer). It also brings back a board that doesn't start.</p>
+</details>
+</div>
+<div class="sub">
+<p><b>🧹 Factory reset</b></p>
+<p>Erases everything on DogC (settings, lists, logs) and restarts it as new: it stops guarding until you set it up again. Telegram and the NAS are told first. With NAS Backup on, your lists and settings can be brought back after the setup.</p>
+<button class="danger" onclick="factoryReset()">Factory reset</button>
+</div>
+</details>
+<footer id="foot"><a class="shop" href="https://www.zapirio.com/esp32-shop/" target="_blank" rel="noopener"><span>&#128722;</span>Shop: ESP32 boards, gadgets and 3D-print files</a>
+<div class="soc"><a class="yt" href="https://www.youtube.com/@Zapirio" target="_blank" rel="noopener"><span>&#9654;</span>YouTube</a>
+<a class="tg" href="https://t.me/zapirio" target="_blank" rel="noopener"><span>&#9992;</span>Telegram</a>
+<a class="gh" href="https://github.com/Zapirio" target="_blank" rel="noopener"><span>&lt;/&gt;</span>GitHub</a>
+<a class="don" href="https://brev.link/donation" target="_blank" rel="noopener"><span>&#10084;</span>Donate</a></div>
+<div class="made">DogC &middot; open source (Apache 2.0) &middot; by Zapirio</div></footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const ICON=['✅','⚠️','🔴'];
+let S=null,busy=false,seen={},pt=null,WL={},srcLoaded=false;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
+function dur(s){s=Math.max(0,s|0);return s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<172800?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'}
+function ago(t){return S?dur(S.up-t):''}
+function kb(b){return Math.round(b/1024)+' KB'}
+function pctBar(bar,txt,used,total){
+  let u=total?Math.round(used*100/total):0;
+  $(bar).style.width=u+'%';$(bar).style.background=u<70?'#22c55e':u<85?'#fbbf24':'#ef4444';
+  $(txt).textContent=u+'% used';
+}
+function when(t){
+  if(!S||!S.epoch)return ago(t);
+  let d=new Date((S.epoch-S.up+t)*1000),h=(Date.now()-d)/3.6e6;
+  return h<20?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{day:'2-digit',month:'2-digit'});
+}
+// resolved: a warning followed by a newer "OK" from the same source (e.g. Wi-Fi lost, then
+// back) is shown greyed as resolved, so an old problem doesn't look like a current one
+function list(el,a,empty,resolved){
+  $(el).innerHTML=a.length?a.map((e,i)=>{let done=resolved&&e.lv>0&&a.slice(0,i).some(o=>o.src==e.src&&o.lv==0);return '<li'+(done?' style="opacity:.5"':'')+'><span class="i">'+(done?'☑️':ICON[e.lv])+'</span><span class="t" title="'+ago(e.t)+' ago">'+when(e.t)+'</span><span class="s">'+esc(e.src)+'</span><span class="c">'+esc(e.msg)+(e.n>1?' <span class="meta">×'+e.n+'</span>':'')+(done?' <span class="meta">resolved</span>':'')+'</span></li>'}).join(''):empty;
+}
+// Status of a periodic check: what it is doing now, or when it last ran
+function stat(id,on,at,okText){
+  if(S.task==id)return 'checking… '+S.prog+'%';
+  if(!on)return 'off';
+  if(!S.uplink)return 'waiting for Wi-Fi';
+  return at?(okText||'✅')+' checked '+ago(at)+' ago':'starting soon…';
+}
+function openId(){let d=document.querySelector('details.sec[open]');return d?d.id:null}
+async function api(u,body){
+  let r=await fetch(u,body?{method:'POST',body:new URLSearchParams(body)}:undefined);
+  if(r.status==401){location.reload();throw 0}
+  return r;
+}
+async function poll(){
+  if(busy||document.hidden)return;   // No polling while the page isn't visible: less work for DogC
+  busy=true;
+  let slow=setTimeout(()=>{$('badge').textContent='Working…';$('badge').className='badge busy'},1500);
+  try{S=await (await api('/api/status?tz='+(-new Date().getTimezoneOffset()))).json();render();}
+  catch(e){$('badge').textContent='Unreachable';$('badge').className='badge off'}
+  clearTimeout(slow);busy=false;
+}
+function render(){
+  $('name').textContent=S.name;
+  let ws=S.ws||{};
+  $('wsBan').hidden=!ws.ban;
+  // Banners show what is true now: the Wi-Fi one only while DogC is off its Wi-Fi (not while
+  // the rescue hotspot is still on after it came back); closed, it stays closed until it changes
+  let rsKey=S.rescue&&!S.uplink?'on':'';if(rsKey!=rsShut)rsShut='';
+  $('rsBan').hidden=!rsKey||rsShut==rsKey;$('rsSsid').textContent=S.ssid||'';$('rsWhy').textContent=S.why?' (now: '+S.why+')':'';
+  $('wfNow').innerHTML=S.uplink?'✅ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.rescue?' · the '+esc(S.rsSsid)+' hotspot goes away in a moment':''):'⚠️ Not on <b>'+esc(S.ssid)+'</b> now'+(S.why?': '+esc(S.why):'')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':'');
+  $('upBan').hidden=!S.upBan;
+  $('fwBan').hidden=!S.fwNew||localStorage.fwShut==S.fwNew;$('fwBanV').textContent=S.fwNew||'';
+  if(ws.ban){$('wsBan').className='ban l'+ws.lv;$('wsTxt').textContent=ws.txt}
+  let b=$('badge');
+  b.textContent=S.uplink?S.state+(S.prog>=0?' '+S.prog+'%':''):'Wi-Fi offline';
+  b.className='badge'+(!S.uplink?' off':S.state=='Guarding'?'':' busy');
+  pctBar('ramBar','ramTxt',S.heapTotal-S.heap,S.heapTotal);
+  if(S.cpu>=0){$('cpuBar').style.width=S.cpu+'%';$('cpuBar').style.background=S.cpu<60?'#22c55e':S.cpu<85?'#fbbf24':'#ef4444';$('cpuTxt').textContent=S.cpu+'% used'}
+  if(!idSet){idSet=true;$('idName').value=S.name}
+  pctBar('fsBar','fsTxt',S.fsUsed,S.fsTotal);
+  list('act',S.act,'<li class="meta">No activity yet.</li>',true);
+  list('alr',S.alr,'<li><span class="i">✅</span><span class="c">Everything looks fine to me.</span></li>');
+  $('alClr').hidden=!S.alr.length;
+  $('alN').textContent=S.alTotal?S.alTotal+' since boot':'';
+
+  // Toggles; Telegram-only features are locked until Telegram is set up
+  document.querySelectorAll('input[data-k]').forEach(c=>{c.checked=!!S[c.dataset.k]});
+  ['btc','ble','trap','canary','health','mitm','evil','dns','night','checkin'].forEach(k=>{let c=document.querySelector('input[data-k='+k+']');c.disabled=!S.tg&&!S[k]});
+  document.querySelectorAll('.tgOnly').forEach(p=>p.hidden=S.tg);
+  let lock='🔒 needs Telegram';
+  $('tgS').textContent=!S.tg?'not set up':S.tgCert?'🔴 identity check failed':S.tgQ?'⏳ '+S.tgQ+' waiting':'✅ active';
+  $('cChk').textContent=S.checkin&&S.tg?'✅ on':'';
+  $('tgInfo').innerHTML=!S.tg?'':S.tgCert?'🔴 DogC could not verify that it is really talking to Telegram, so it did not send anything. Someone may be intercepting your connection: check the Man-in-the-middle Watchout.':
+    S.tgQ?'⏳ '+S.tgQ+' message(s) waiting to be sent. DogC keeps trying, a bit less often while Telegram is unreachable.':'';
+
+  $('lanS').textContent=stat('arp',S.arp,S.arpAt);
+  $('upS').textContent=!S.upnp?'off':S.task=='upnp'?'checking…':S.upSt==0?'checking soon…':S.upSt==1?'✅ UPnP off':S.upSt==3?'⚠️ can\'t read the list':S.upRisk?'🔴 '+S.upRisk+' risky':S.upN?'⚠️ '+S.upN+' open':'✅ nothing open';
+  $('portS').textContent=stat('ports',S.ports,S.portAt)+(S.deep?' · 🐢 '+S.deepProg+'%':'');
+  $('linkS').textContent=!S.links?'off':S.task=='links'?'checking… '+S.prog+'%':!S.linkN?'no links yet':S.linkDown?'🔴 '+S.linkDown+' down':S.linkWarn?'⚠️ '+S.linkWarn+' need attention':S.linkAt?'✅ all online':'starting soon…';
+  $('bleBody').hidden=!S.radar;
+  $('bleS').textContent=!S.radar?'off':S.task=='ble'?'👂 listening…':S.bleErr?'⚠️ Bluetooth unavailable':
+    (S.ble&&S.tg&&S.bleAl?'⚠️ '+S.bleAl+' alert'+(S.bleAl>1?'s':'')+' · ':'')+(S.bleN?'📶 '+S.bleN+' nearby':S.ble&&S.tg?'👁️ watching':'📡 on');
+  $('btcS').textContent=!S.btc?(S.tg?'off':lock):S.task=='btc'?'checking…':S.btcFail?'⚠️ can\'t reach server':S.btcN?'✅ '+S.btcN+' watched':'no addresses yet';
+
+  // Advanced Security checklist
+  let chips={
+    cTrap:!S.trap?'':!S.trapOn?'arming…':S.trapHits?'🔴 '+S.trapHits+' hit'+(S.trapHits>1?'s':''):'✅ armed',
+    cCan:!S.canary?'':!S.canOn?'arming…':S.canHits?'🔴 '+S.canHits+' hit'+(S.canHits>1?'s':''):'✅ armed',
+    cDos:!S.health?'':!S.hOn?'starting…':S.hBad?'🔴 router struggling':S.hMs>=0?'✅ '+S.hMs+' ms':'measuring…',
+    cMitm:!S.mitm?'':S.mitmA?'🔴 router changed!':S.mitmK?'✅ watching':'learning…',
+    cEvil:!S.evil?'':S.evilN?'⚠️ '+S.evilN+' suspicious':'✅ clear',
+    cDns:!S.dns?'':S.dnsSt==1?'🔴 suspicious':S.dnsSt==0?'✅ clean':'checking…',
+    cLanp:!S.lanp?'':S.task=='lanp'?'checking… '+S.prog+'%':!S.lanpAt?'checking soon…':S.lanpD?'🔴 '+S.lanpD+' device'+(S.lanpD>1?'s':''):S.lanpN?'⚠️ '+S.lanpN+' device'+(S.lanpN>1?'s':''):'✅ nothing open',
+    cDhcp:!S.dhcp?'':S.dhSt==2?'🔴 settings changed!':S.dhSt==1?'✅ as learned':'learning…',
+    cNight:!S.night?'':!S.tg?'':!S.clock?'waiting for the clock…':'✅ watching 00:00–06:00',
+  };
+  for(let id in chips)$(id).textContent=chips[id];
+  let on=['trap','canary','health','mitm','evil','dns','lanp','night','dhcp'].filter(k=>S[k]).length;
+  let bad=(S.trap&&S.trapHits)||(S.canary&&S.canHits)||S.hBad||S.mitmA||S.evilN||S.dnsSt==1||(S.lanp&&S.lanpD)||(S.dhcp&&S.dhSt==2);
+  $('advS').textContent=!S.tg?'🔒 some need Telegram'+(on?' · '+(bad?'🔴 check now':'✅ '+on+' on'):''):!on?'all off':bad?'🔴 check now':'✅ '+on+' on'+', all clear';
+  $('advBox').hidden=!on;
+  $('dhBox').hidden=!S.dhcp;
+  $('dhRes').textContent=S.dhPr==1?'⏳ Listening for a few seconds…':S.dhPr==2?S.dhPrTxt:'';
+
+  renderNas();
+  $('gwLink').href='http://'+S.gw;$('gwLink').textContent='http://'+S.gw;
+  let smooth=S.stopped==0&&S.stepMax<20000;
+  $('sysInfo').innerHTML='IP <b>'+esc(S.ip)+'</b>'+(S.host?' · <b>http://'+esc(S.host)+'.local</b>':'')+
+    (S.ws&&S.ws.ok?' · Wi-Fi <b>'+esc(S.ws.enc)+'</b>, WPS <b>'+(S.ws.wps?'⚠️ on':'off')+'</b>':'')+' · uptime <b>'+dur(S.up)+'</b>'+
+    '<br>RAM: <b>'+kb(S.heap)+'</b> free of <b>'+kb(S.heapTotal)+'</b> · lowest ever <b>'+kb(S.minHeap)+'</b> · biggest free block <b>'+kb(S.blk)+'</b>'+
+    '<br>Storage: <b>'+kb(S.fsTotal-S.fsUsed)+'</b> free of <b>'+kb(S.fsTotal)+'</b>'+
+    '<br><br>'+(smooth?'✅':'⚠️')+' <b>Task scheduler</b>: '+(smooth?'running smoothly':'had to stop '+S.stopped+' slow task(s), they are retried automatically')+
+    '<br><span class="meta left">'+S.runs+' checks done since start · longest single step '+(S.stepMax/1000).toFixed(1)+' s</span>'+
+    '<br>'+ICON[S.bootLv]+' <b>Last start</b>: '+esc(S.boot)+
+    (S.crash?'<br><span class="meta left">Automatic recoveries so far: '+S.crash+'. If this number keeps growing, check the power supply.</span>':'');
+
+  // Reload the open section only when its data changed
+  let o=openId(),k={'d-lan':S.arpAt,'d-ports':S.portAt+'/'+S.deepProg,'d-links':S.linkAt+'/'+S.linkN,'d-online':[S.upnp,S.upSt,S.upN,S.upRisk,S.upAt,S.task=='upnp'].join('/'),'d-btc':Date.now(),'d-ble':S.bleAt+'/'+S.radar+'/'+S.bleErr,
+    'd-adv':[S.trapHits,S.canHits,S.hMs,S.hBad,S.mitmA,S.mitmK,S.evilN,S.dnsSt,on].join('/')}[o];
+  if(k!==undefined&&seen[o]!==k){seen[o]=k;loadSec(o)}
+}
+function renderLan(d){
+  WL={};d.wl.forEach(w=>WL[w.mac.toUpperCase()]=w.name);
+  $('lanAt').textContent=d.at?'Last check '+ago(d.at)+' ago · '+d.dev.length+' devices'+(d.trunc?' (list truncated)':''):'Not scanned yet. The first scan starts in a few seconds.';
+  let unk=d.dev.filter(x=>!x.ok).length;
+  $('trustAll').hidden=unk<2;
+  $('dev').innerHTML=d.dev.map(x=>{
+    let label=(x.ok&&WL[x.mac])||x.n||x.v;
+    let sub=(x.n&&x.n!=label?x.n+' · ':'')+(x.v!=label?x.v+' · ':'')+x.mac;
+    let rk=x.rk?'<br><span class="meta left">'+(x.rl==2?'🔴 ':'⚠️ ')+esc(x.rk)+' open</span>':'';
+    return '<li><span class="i">'+(x.rl==2?'🔴':x.ok?'✅':'⚠️')+'</span><span class="c"><b>'+esc(label)+'</b> <span class="meta">'+esc(x.ip)+'</span><br><span class="meta">'+esc(sub)+'</span>'+rk+'</span>'+
+      (x.ok?'':'<button class="x" data-m="'+esc(x.mac)+'" data-d="'+esc(x.n||(x.v+' @ '+x.ip))+'" onclick="trust(this.dataset.m,this.dataset.d)">Trust</button>')+'</li>';
+  }).join('');
+  $('wl').innerHTML=d.wl.length?d.wl.map(w=>'<li><span class="c">'+esc(w.name)+'<br><span class="meta">'+esc(w.mac)+'</span></span><button class="x" data-m="'+esc(w.mac)+'" onclick="delWl(this.dataset.m)">✕</button></li>').join(''):'<li class="meta">None yet.</li>';
+}
+function portItems(a){return a.map(p=>'<li><span class="i">'+ICON[p.lv]+'</span><span class="c"><b>'+p.p+' '+esc(p.n)+'</b><br><span class="meta left">'+esc(p.note)+'</span></span></li>').join('')}
+function renderOnline(d){
+  let v=$('upV');
+  if(!S.upnp){v.className='verdict';v.textContent='Off. Turn on the automatic check to see what is open to the internet.';$('upList').innerHTML='';$('upAt').textContent='';return}
+  let lv=d.st==2&&d.up.some(m=>m.r)?2:d.st==2&&d.up.length?1:d.st==3?1:0;
+  v.className='verdict l'+lv;
+  v.textContent=d.st==0?'Not checked yet: the first check starts about a minute after DogC starts.':
+    d.st==1?'✅ UPnP is off on your router (or not supported): no app or device can open a door from the internet by itself.':
+    d.st==3?'⚠️ Your router has UPnP, but it didn\'t give the list of open doors'+(d.why?': '+d.why+'.':'.')+' DogC tries again regularly.':
+    !d.up.length?'✅ UPnP is on, but nothing is open to the internet right now.':
+    ICON[lv]+' '+d.up.length+' door'+(d.up.length>1?'s are':' is')+' open to the internet:';
+  $('upList').innerHTML=d.up.map(m=>'<li><span class="i">'+(m.r?'🔴':'⚠️')+'</span><span class="c"><b>'+esc(m.d||'(no description)')+'</b><br><span class="meta left">'+esc(m.w)+' · '+m.p+' '+m.e+(m.i&&m.i!=m.e?' → '+m.i:'')+(m.on?'':' · disabled')+'</span></span></li>').join('');
+  $('upAt').textContent=d.at?'Last check '+ago(d.at)+' ago':'';
+}
+function renderPorts(d){
+  if(!d.at){$('portV').className='verdict';$('portV').textContent='Not checked yet. The first check starts in a few seconds.';$('portList').innerHTML='';$('portAt').textContent=''}
+  else{
+    $('portV').className='verdict l'+d.lv;
+    $('portV').textContent=ICON[d.lv]+' '+d.verdict;
+    $('portList').innerHTML=portItems(d.ports);
+    $('portAt').textContent='Router '+d.ip+' · last check '+ago(d.at)+' ago · '+d.ports.length+' open of the 60 most common ports';
+  }
+  let dp=d.deep,pr=Math.floor((dp.port-1)*100/65535);
+  $('deepBar').style.width=pr+'%';
+  $('deepTxt').textContent=!S.deep?'Off. Turn it on to check all the other ports in the background.':
+    'Port '+dp.port.toLocaleString()+' of 65,535 ('+pr+'%)'+(dp.cycles?' · '+dp.cycles+' full round'+(dp.cycles>1?'s':'')+' done, the last one found '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):'');
+  $('deepList').innerHTML=dp.found.length?'<li class="meta">Found so far in this round:</li>'+portItems(dp.found):'';
+}
+function renderLinks(d){
+  $('linkAt').textContent=(d.links.length?d.links.length+' of '+d.max+' links':'No links yet (up to '+d.max+').')+(d.at?' · last check '+ago(d.at)+' ago':'');
+  $('linkList').innerHTML=d.links.map((l,i)=>'<li><span class="i">'+['⏳','✅','🔴','⚠️'][l.st]+'</span><span class="c"><b>'+esc(l.name)+'</b><br><span class="meta left">'+esc(l.url)+'<br>'+(l.st?esc(l.d)+' · '+l.ms+' ms':'Waiting for the first check')+'</span></span><button class="x" onclick="delLink('+i+')">✕</button></li>').join('');
+}
+function renderBtc(d){
+  if(!srcLoaded){srcLoaded=true;document.querySelector('input[name=src][value="'+(d.public?1:0)+'"]').checked=true;$('btcUrl').value=d.url;srcUi()}
+  $('btcCount').textContent=d.w.length+' of '+d.max;
+  $('btcList').innerHTML=d.w.length?d.w.map((w,i)=>'<li><span class="i">'+(w.err?'⚠️':w.pending?'⏳':'✅')+'</span><span class="c"><b>'+esc(w.label)+'</b> '+(w.btc?w.btc+' BTC':'')+'<br><span class="meta left">'+esc(w.addr)+(w.pending?'<br>Unconfirmed transaction in progress':'')+(w.err?'<br>Last check failed':'')+'</span></span><button class="x" onclick="delBtc('+i+')">✕</button></li>').join(''):'<li class="meta">None yet.</li>';
+}
+function renderAdv(d){
+  let r=[];
+  if(S.trap){
+    r.push('<li><span class="i">🍯</span><span class="c"><b>Honeypot</b>: '+(d.recent.length?d.hits+' hit(s) since boot':'nobody has touched it 👍')+'</span></li>');
+    d.recent.forEach(h=>r.push('<li><span class="i">🔴</span><span class="t">'+ago(h.t)+'</span><span class="c">'+esc(h.ip)+' on the fake '+esc(h.svc)+(h.user?' · tried <code>'+esc(h.user)+'</code>':'')+'</span></li>'));
+  }
+  if(S.canary){
+    r.push('<li><span class="i">🐤</span><span class="c"><b>Canary</b>: '+(d.canRecent.length?d.canHits+' hit(s) since boot':'nobody has found it 👍')+
+      '<br><span class="meta left">Want to test it? Open <a href="http://'+esc(S.ip)+':8080" target="_blank" rel="noopener">http://'+esc(S.ip)+':8080</a>: it\'s the fake login page an intruder would see. Opening it sends you a test alert.</span></span></li>');
+    d.canRecent.forEach(h=>r.push('<li><span class="i">🔴</span><span class="t">'+ago(h.t)+'</span><span class="c">'+esc(h.ip)+(h.user?' tried to log in as <code>'+esc(h.user)+'</code>':' opened the page')+'</span></li>'));
+  }
+  if(S.health)r.push('<li><span class="i">🌊</span><span class="c"><b>Router response</b>: '+(S.hMs>=0?S.hMs+' ms':'none')+(S.hBase>=0?' (normally '+S.hBase+' ms)':'')+' · lost: '+S.hLoss+'%</span></li>');
+  if(S.mitm)r.push('<li><span class="i">🕵️</span><span class="c"><b>Router MAC</b>: '+esc(d.gwMac)+'</span></li>');
+  if(S.evil)r.push('<li><span class="i">👯</span><span class="c"><b>Your access points</b>: '+(d.known?d.known+' learned':'learning…')+(d.rogue.length?'<br><span class="meta left">Suspicious: '+d.rogue.map(esc).join('<br>')+'</span>':'')+'</span></li>');
+  if(S.dhcp&&S.dhInfo)r.push('<li><span class="i">🎭</span><span class="c"><b>Network settings</b>: '+esc(S.dhInfo)+(S.dhSt==2?' <b>🔴 not as learned</b>':'')+'</span></li>');
+  if(S.lanp)r.push('<li><span class="i">🚪</span><span class="c"><b>Your devices</b>: '+(!S.lanpAt?'not checked yet':S.lanpN?S.lanpN+' with a risky service open: see Network Devices':'no risky service open ✅')+
+    (S.lanpAt?'<br><span class="meta left">checked '+ago(S.lanpAt)+' ago</span>':'')+'</span></li>');
+  if(S.dns&&d.dnsInfo)r.push('<li><span class="i">🧭</span><span class="c"><b>DNS</b>: '+esc(d.dnsInfo)+'</span></li>');
+  $('advInfo').innerHTML=r.join('');
+}
+// Bluetooth radar
+const BTAG=['','','far away, ignored','changes its address for privacy: shown only','checking if its address stays the same…','💾 remembered','⚠️ very close and unknown',''];
+let bleSet=false,idSet=false;
+function bdist(r){let d=Math.pow(10,(-59-r)/22);return d<10?d.toFixed(1):Math.round(d)}
+function bars(r){let l=r>=-55?5:r>=-65?4:r>=-75?3:r>=-85?2:1,h='';for(let i=1;i<=5;i++)h+='<i style="height:'+i*20+'%"'+(i<=l?' class="on"':'')+'></i>';return '<span class="sig">'+h+'</span>'}
+function fillSel(id,vals,cur,unit){if(vals.indexOf(cur)<0)vals.push(cur);$(id).innerHTML=vals.sort((a,b)=>a-b).map(v=>'<option value="'+v+'"'+(v==cur?' selected':'')+'>'+v+unit+'</option>').join('')}
+function bdate(e){return e?new Date(e*1000).toLocaleString([],{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}
+function renderBle(d){
+  if(!bleSet){bleSet=true;fillSel('bleEvery',[1,2,3,5,10,15],d.every,' min');fillSel('bleNear',[1,2,3,5,8,10],d.near,' m');fillSel('bleFar',[10,15,20,30,50],d.far,' m')}
+  let L=d.live.sort((a,b)=>b.r-a.r);
+  let next=d.at?Math.max(0,Math.ceil((d.at+d.every*60-S.up)/60)):0;
+  let when=d.at?'last look '+ago(d.at)+' ago · next '+(next>0?'in about '+next+' min':'soon'):'';
+  $('bleAt').textContent=d.fail?'⚠️ Bluetooth could not start (not enough free memory). DogC will try again later.':
+    !d.at?'👂 The first look around starts in a moment.':
+    (!L.length?'Nothing heard nearby':L.length+' device'+(L.length>1?'s':'')+' nearby')+' · '+when;
+  $('bleList').innerHTML=L.map(x=>{
+    let name=x.wl||x.n||x.h||'Unnamed device',tag=x.wl?'✅ trusted':BTAG[x.t];
+    let sub=[x.wl&&x.n&&x.n!=x.wl?x.n:'',x.n||x.wl?x.h:'',x.m,x.ad==2?'changing address':''].filter(Boolean).join(' · ');
+    let ic=x.wl?'✅':x.t==6?'⚠️':x.tr?'🏷️':'📶',can=!x.wl&&(x.n||x.ad!=2);
+    return '<li><span class="i">'+ic+'</span><span class="c"><b>'+esc(name)+'</b><br><span class="meta left">'+esc(sub)+(tag?'<br>'+tag:'')+'</span></span>'+
+      '<span class="meta">~'+bdist(x.r)+' m<br>'+bars(x.r)+'</span>'+
+      (can?'<button class="x" data-k="'+esc(x.k)+'" data-d="'+esc(x.n||x.h||x.m)+'" onclick="bleTrust(this.dataset.k,this.dataset.d)">Trust</button>':'')+'</li>';
+  }).join('');
+  $('bleInfo').textContent=(!S.tg?'':S.ble?'👁️ Watching: '+d.saved+' remembered, '+d.learn+' being checked, '+d.trusted+' trusted. ':'Watch is off: devices are only shown, nothing is remembered. ')+
+    (d.ram?'Bluetooth uses about '+kb(d.ram)+' of RAM, only for the second it listens.':'');
+  if($('bleSaved').open)loadBleSaved();
+}
+async function loadBleSaved(){
+  try{
+    let d=await (await api('/api/report?m=blesaved')).json();
+    $('bleSavedN').textContent=d.rec.length+' remembered · '+d.wl.length+' trusted';
+    $('bleWl').innerHTML=d.wl.length?d.wl.map(w=>'<li><span class="c">'+esc(w.l)+'<br><span class="meta left">'+esc(w.k.replace(/^name:/,'any device named '))+'</span></span><button class="x" data-k="'+esc(w.k)+'" onclick="bleUntrust(this.dataset.k)">✕</button></li>').join(''):'<li class="meta">None yet. Press Trust next to a device in the radar.</li>';
+    $('bleRec').innerHTML=d.rec.length?d.rec.map(r=>'<li><span class="i">'+(r.h.indexOf('tag')>=0||r.h.indexOf('Tile')>=0?'🏷️':'📶')+'</span><span class="c"><b>'+esc(r.n||r.h||'Unnamed device')+'</b><br><span class="meta left">'+esc((r.n&&r.h?r.h+' · ':'')+r.m)+'<br>seen '+r.c+' time'+(r.c>1?'s':'')+(r.f?' · first '+bdate(r.f):'')+(r.l?' · last '+bdate(r.l):'')+'</span></span>'+
+      '<button class="x" data-k="'+esc(r.k)+'" data-d="'+esc(r.n||r.h||r.m)+'" onclick="bleTrust(this.dataset.k,this.dataset.d)">Trust</button><button class="x" data-k="'+esc(r.k)+'" onclick="bleForget(this.dataset.k)">✕</button></li>').join(''):'<li class="meta">Nothing remembered yet.</li>';
+  }catch(e){}
+}
+async function bleTrust(k,def){
+  let name=prompt('Give this device a name you will recognize:',def);
+  if(name===null)return;
+  if(await post('/api/ble/trust',{k:k,name:name.trim()||def},'d-ble'))loadBleSaved();
+}
+async function bleUntrust(k){if(confirm('Stop trusting this device?')&&await post('/api/ble/untrust',{k:k}))loadBleSaved()}
+async function bleForget(k){if(await post('/api/ble/forget',{k:k}))loadBleSaved()}
+async function bleForgetAll(){if(confirm('Forget every remembered Bluetooth device? Trusted ones are kept.')&&await post('/api/ble/forget',{all:1}))loadBleSaved()}
+async function saveIdentity(){
+  let n=$('idName').value.trim(),p=$('idNew').value,c=$('idCur').value;
+  if(!n){alert('Give DogC a name.');return}
+  if(p&&p.length<8){alert('The new password needs at least 8 characters.');return}
+  if(p!=$('idNew2').value){alert('The two new passwords are different.');return}
+  if(!c){alert('Type your current password to confirm.');return}
+  if(await post('/api/identity',{name:n,pass:p,cur:c})){$('idNew').value=$('idNew2').value=$('idCur').value='';$('idMsg').textContent='✅ Saved.'+(p?' Use the new password next time you log in.':'');poll()}
+}
+async function saveBle(){
+  if(await post('/api/ble/settings',{every:$('bleEvery').value,near:$('bleNear').value,far:$('bleFar').value}))$('bleInfo').textContent='✅ Saved.';
+}
+async function loadSec(id){
+  if(id=='d-sys'){fwLoad();return}
+  let m={'d-lan':'lan','d-ble':'ble','d-ports':'ports','d-online':'online','d-links':'links','d-btc':'btc','d-adv':'adv'}[id];
+  if(!m)return;
+  try{
+    let d=await (await api('/api/report?m='+m)).json();
+    ({lan:renderLan,ble:renderBle,ports:renderPorts,online:renderOnline,links:renderLinks,btc:renderBtc,adv:renderAdv})[m](d);
+  }catch(e){}
+}
+document.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{
+  if(!d.open)return;
+  document.querySelectorAll('details.sec[open]').forEach(o=>{if(o!==d)o.open=false});
+  seen[d.id]=undefined;loadSec(d.id);
+}));
+async function tog(c){
+  let r=await api('/api/modules',{[c.dataset.k]:c.checked?1:0});
+  if(!r.ok){alert(await r.text());c.checked=!c.checked;return}
+  poll();
+}
+async function post(u,o,reload){let r=await api(u,o);if(!r.ok){alert(await r.text());return false}if(reload)loadSec(reload);return true}
+async function addWl(){
+  let mac=$('wlMac').value.trim();if(!mac)return;
+  if(await post('/api/wl/add',{mac:mac,name:$('wlName').value.trim()},'d-lan'))$('wlMac').value=$('wlName').value='';
+}
+async function trust(mac,def){
+  let name=prompt('Give this device a name you will recognize:',def);
+  if(name===null)return;
+  post('/api/wl/add',{mac:mac,name:name.trim()||def},'d-lan');
+}
+async function trustAll(){if(confirm('Trust every unknown device found by the last scan?'))post('/api/wl/trust-all',{},'d-lan')}
+async function delWl(mac){if(confirm('Remove '+mac+' from trusted devices?'))post('/api/wl/del',{mac:mac},'d-lan')}
+async function addLink(){
+  let url=$('lkUrl').value.trim();if(!url)return;
+  if(!/^https?:\/\//.test(url))url='https://'+url;
+  if(await post('/api/links/add',{name:$('lkName').value.trim(),url:url},'d-links')){$('lkName').value=$('lkUrl').value='';poll()}
+}
+async function delLink(i){if(confirm('Stop checking this link?')){await post('/api/links/del',{i:i},'d-links');poll()}}
+function srcUi(){let pub=document.querySelector('input[name=src]:checked');$('nodeBox').hidden=pub&&pub.value=='1'}
+async function saveSrc(){
+  let pub=document.querySelector('input[name=src]:checked');if(!pub){alert('Choose where DogC should ask.');return false}
+  if(pub.value=='1'&&!confirm('mempool.space will see your addresses and your IP address. Use it anyway?'))return false;
+  let ok=await post('/api/btc/source',{public:pub.value,url:$('btcUrl').value.trim()});
+  if(ok)$('btcTest').textContent='Saved.';
+  return ok;
+}
+async function testSrc(){
+  if(!await saveSrc())return;
+  $('btcTest').textContent='Testing… (a few seconds)';
+  let r=await api('/api/btc/test',{});$('btcTest').textContent=await r.text();
+}
+async function addBtc(){
+  let a=$('btcAddr').value.trim();if(!a)return;
+  if(await post('/api/btc/add',{addr:a,label:$('btcLabel').value.trim()},'d-btc')){$('btcAddr').value=$('btcLabel').value='';poll()}
+}
+async function delBtc(i){if(confirm('Stop watching this address?')){await post('/api/btc/del',{i:i},'d-btc');poll()}}
+async function pair(){
+  let t=$('tok').value.trim(),b=$('tgBox');
+  if(t.indexOf(':')<5){alert('Paste a valid bot token.');return}
+  b.hidden=false;b.textContent='Checking the token with Telegram…';
+  let d=await (await api('/api/tg/start',{token:t})).json();
+  if(d.err){b.textContent=d.err;return}
+  b.textContent='✅ Token OK'+(d.bot?' ('+d.bot+')':'')+'\n\nNow open your bot in Telegram and send it this code:\n\n   '+d.code+'\n\nWaiting for your message…';
+  let n=0;clearInterval(pt);
+  pt=setInterval(async()=>{
+    if(++n>40){clearInterval(pt);b.textContent='Timed out. Press Pair to try again.';return}
+    try{
+      let p=await (await api('/api/tg/poll')).json();
+      if(p.err){clearInterval(pt);b.textContent='⚠️ '+p.err;return}
+      if(p.paired){clearInterval(pt);b.textContent='✅ Paired with '+(p.bot||'your bot')+'! You will receive a welcome message and, shortly after, a first check report.';poll()}
+    }catch(e){}
+  },3000);
+}
+// NAS Backup
+function renderNas(){
+  if(S.nasSt===undefined){$('d-nas').hidden=true;return}
+  let st=S.nasSt;
+  $('nasOn').checked=S.nasOn;$('nasBody').hidden=!S.nasOn;
+  $('nasPairBox').hidden=S.nasPaired&&st!=2;$('nasLinked').hidden=!S.nasPaired;
+  $('nasS').textContent=!S.nasOn?'off':st==2?'🔗 pairing…':!S.nasPaired?'not paired':S.nasRs?'♻️ restoring…':st==4?'⚠️ NAS not reachable':st==5?'🔴 NAS storage problem':st==6?'⚠️ different Wi-Fi':st==7?'⚠️ not allowed to save':S.nasAsk?'🗂️ waiting for your choice':S.nasAt?'✅ saved '+ago(S.nasAt)+' ago':'⏳ connecting…';
+  let dir=S.nasDev||S.name.replace(/[^A-Za-z0-9._-]+/g,'-').slice(0,24)||'DogC';
+  $('nasDir').textContent=dir;
+  $('nasAskBox').hidden=!S.nasAsk||S.nasRs;$('nasAskN').textContent=S.nasAsk;
+  $('nasBtns').hidden=!!S.nasAsk||S.nasRs;
+  $('nasInfo').innerHTML=S.nasPaired?[
+    '<li><span class="i">🗄️</span><span class="c">Paired with <b>'+esc(S.nasName||'the NAS')+'</b>'+(S.nasAt?'<br><span class="meta left">last contact '+ago(S.nasAt)+' ago</span>':'')+'</span></li>',
+    '<li><span class="i">📝</span><span class="c"><b>Logs</b>: '+(S.nasQ>0?'⏳ '+(S.nasQ<1024?S.nasQ+' bytes':kb(S.nasQ))+' waiting to be sent':'✅ all on the NAS')+(S.nasDrop?'<br><span class="meta left">⚠️ some older lines were skipped while the NAS was away for long</span>':'')+'</span></li>',
+    '<li><span class="i">💾</span><span class="c"><b>Lists</b>: '+(S.nasAsk?'⏸️ not copied until you choose':S.nasBk?'checked '+ago(S.nasBk)+' ago':'not copied yet')+'</span></li>'].join(''):'';
+  $('nasCmd').checked=!!S.nasCmd;
+  $('nasSts').checked=!!S.nasSts;
+  $('nasStsSt').textContent=!S.nasSts?'':S.nasStsP==2?'⚠️ QuasiPC doesn\'t let DogC send (Send permission, Apps › ESP Server).':S.nasStsP==1?'✅ Sending to QuasiPC.':'⏳ Sending the first ones…';
+  $('nasCmdSt').textContent=!S.nasCmd?'':S.nasCmdP==2?'⚠️ QuasiPC doesn\'t allow it yet: give this DogC the Commands permission (Apps › ESP Server) and turn on Q Automate › Connections › Commands and questions to devices.':S.nasCmdP==1?(S.nasCmdAt?'Last: '+S.nasCmdL+' ('+ago(S.nasCmdAt)+' ago)':'✅ Allowed by QuasiPC: nothing received yet.'):'⏳ Asking QuasiPC…';
+  $('nasMsg').textContent=S.nasMsg?((st==2?'⏳ ':st==3?'':'⚠️ ')+S.nasMsg):'';
+}
+async function nasRestore(ask){if(ask||confirm('Replace DogC\'s lists (trusted devices, links, Bitcoin addresses, Bluetooth devices) and settings with the copy on the NAS? DogC restarts afterwards.'))nasOp({op:'restore'})}
+async function nasKeep(){if(confirm('Replace the lists on the NAS with this DogC\'s lists?'))nasOp({op:'keep'})}
+async function nasUnpair(){if(confirm('Unpair the NAS? Logs not sent yet are deleted. The files already on the NAS stay there.'))nasOp({op:'unpair'})}
+async function dhProbe(){let r=await api('/api/dhcp/probe',{});if(!r.ok){alert(await r.text());return}$('dhRes').textContent='⏳ Listening for a few seconds…';setTimeout(poll,4500);setTimeout(poll,6500)}
+async function upClose(){$('upBan').hidden=true;await api('/api/upnp/dismiss',{});poll()}
+async function wsClose(){$('wsBan').hidden=true;await api('/api/wsec/dismiss',{});poll()}
+function openFw(){let d=$('d-sys');d.open=true;$('fwBox').scrollIntoView({behavior:'smooth'})}
+function fwClose(){localStorage.fwShut=S.fwNew;$('fwBan').hidden=true}
+let fwWait=0;
+async function fwLoad(){
+  try{
+    let f=await (await api('/api/fw/state')).json();
+    let t='This is <b>DogC '+esc(f.ver)+'</b> ('+esc(f.board)+').';
+    if(f.checking)t+=' ⏳ Asking GitHub…';
+    else if(f.newer)t+=' 🆕 <b>DogC '+esc(f.latest)+'</b> is out: press Install.';
+    else if(f.latest)t+=' ✅ It is the latest version'+(f.checkedAgo>=0?' (checked '+ago(S.up-f.checkedAgo)+' ago)':'')+'.';
+    else if(f.checkedAgo<0)t+=' Not checked yet: DogC looks for new versions once a day.';
+    if(f.err)t+='<br>⚠️ '+esc(f.err);
+    if(f.result)t+='<br>'+(f.result.startsWith('Updated')?'✅ ':'⚠️ ')+esc(f.result);
+    $('fwNow').innerHTML=t;
+    $('fwIns').disabled=!f.newer||!!f.installing;$('fwIns').className=f.newer?'':'sec';
+    if(f.checking&&fwWait<10){fwWait++;setTimeout(fwLoad,2000)}else fwWait=0;
+  }catch(e){}
+}
+async function fwCheck(){if(await post('/api/fw/check',{})){$('fwNow').innerHTML+=' ⏳ Asking GitHub…';fwWait=0;setTimeout(fwLoad,2500)}}
+async function fwInstall(){
+  if(!confirm('Install the new DogC now? It downloads it from GitHub and restarts: it stops guarding for about 2 minutes. Settings, Wi-Fi and lists stay.'))return;
+  if(!await post('/api/fw/install',{}))return;
+  $('fwIns').disabled=$('fwChk').disabled=true;
+  $('fwMsg').innerHTML='⏳ Downloading the updater, then DogC restarts to install the new version. <b>Don\'t unplug it.</b> This page comes back by itself in about 2 minutes.';
+  let t0=Date.now();
+  let back=async()=>{
+    try{let r=await fetch('/api/fw/state',{cache:'no-store'});if(r.ok&&Date.now()-t0>20000){location.reload();return}}catch(e){}
+    if(Date.now()-t0<600000)setTimeout(back,5000);
+  };
+  setTimeout(back,15000);
+}
+function openWifi(){let d=$('d-sys');d.open=true;$('wfBox').scrollIntoView({behavior:'smooth'})}
+async function wfScan(){
+  let s=$('wfSel');s.innerHTML='<option value="">Looking for Wi-Fi… (a few seconds)</option>';
+  try{
+    let r=await api('/api/wifi/scan');if(!r.ok)throw 0;
+    let l=await r.json();l.sort((a,b)=>b.rssi-a.rssi);
+    s.innerHTML='<option value="">'+(l.length?'Choose a Wi-Fi…':'No Wi-Fi found: scan again')+'</option>'+l.map(w=>'<option value="'+esc(w.ssid)+'">'+esc(w.ssid)+' ('+(w.rssi>-60?'strong':w.rssi>-75?'good':'weak')+')</option>').join('');
+  }catch(e){s.innerHTML='<option value="">Couldn\'t scan: try again</option>'}
+}
+async function saveWifi(){
+  let ssid=$('wfSsid').value.trim(),pass=$('wfPass').value;
+  if(!ssid){alert('Choose a Wi-Fi or type its name.');return}
+  if(pass&&pass.length<8){alert('A Wi-Fi password has at least 8 characters.');return}
+  if(!confirm('Move DogC to the Wi-Fi "'+ssid+'"? It restarts on it.'))return;
+  if(await post('/api/wifi/set',{ssid:ssid,pass:pass,cur:$('wfCur').value})){
+    $('wfPass').value=$('wfCur').value='';
+    $('wfMsg').textContent='✅ Saved: DogC is restarting on "'+ssid+'". Connect this phone or computer to that Wi-Fi and open http://'+(S.host||'dogc')+'.local in a minute.';
+  }
+}
+let rsShut='';
+function rsClose(){rsShut='on';$('rsBan').hidden=true}
+async function clearAlerts(){if(await post('/api/alerts/clear',{}))poll()}
+async function factoryReset(){
+  if(confirm('Erase everything on DogC (settings, lists, logs) and restart it as new?\n\nIt stops guarding until you set it up again.')){await api('/api/factory-reset',{});alert('Resetting… In a minute, connect to the DogC-Setup Wi-Fi to set it up again.')}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+poll();setInterval(poll,5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# DogC partitions (4 MB flash: ESP32-C3 and S3 SuperMini).
+# app0:   DogC itself, 2.31 MB (firmware ~2.04 MB: ~270 KB left to grow).
+# app1:   the DogC Updater (updater/), 1.25 MB: it installs a new DogC from GitHub.
+#         DogC is too big for two copies of it, so the update goes through this
+#         small program (updater/src/main.cpp says how).
+# spiffs: the files (LittleFS, the label stays "spiffs"), 384 KB: lists, logs,
+#         queues, a few tens of KB in all.
+# Changing this table erases the files on the board at the next flash
+# (lists, logs, Telegram queue): bring them back with NAS Backup > Restore.
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x250000,
+app1,     app,  ota_1,    0x260000, 0x140000,
+spiffs,   data, spiffs,   0x3A0000, 0x60000,

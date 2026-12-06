@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DogC - Initial Setup</title>
+<style>
+.hint{color:#94a3b8;font-size:15px;line-height:1.45;margin:-4px 0 12px}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:16px;display:flex;justify-content:center}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:12px;max-width:420px;width:100%;padding:24px;box-shadow:0 10px 25px rgba(0,0,0,.4)}
+  .steps{display:flex;gap:6px;margin-bottom:16px}
+  .step{flex:1;height:6px;border-radius:4px;background:#334155}
+  .step.on{background:#38bdf8}
+  h1{margin:0 0 6px;font-size:24px;color:#38bdf8}
+  p{margin:0 0 16px;font-size:15px;color:#94a3b8;line-height:1.4}
+  label{display:block;font-size:15px;margin-bottom:4px;color:#e2e8f0}
+  input,select{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:16px;margin-bottom:12px}
+  input:focus,select:focus{outline:none;border-color:#38bdf8}
+  .row{display:flex;gap:8px;align-items:center}
+  .scanbtn{width:auto;padding:10px 14px;margin-top:0;margin-bottom:12px;background:#334155;font-size:15px;white-space:nowrap}
+  .err{color:#f87171;font-size:14px;margin-bottom:10px;display:none}
+  .hidden{display:none}
+  button{width:100%;padding:12px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-size:17px;font-weight:600;cursor:pointer;margin-top:6px}
+  button.sec{background:#334155;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="steps">
+    <div class="step on" id="bar1"></div>
+    <div class="step" id="bar2"></div>
+  </div>
+
+  <!-- STEP 1: DOG IDENTITY & DASHBOARD SECURITY PASSWORD -->
+  <div id="s1">
+    <h1>🐶 Step 1: Identity & Security</h1>
+    <p>Name your DogC and set a security password to protect the Guard Console on your local network.</p>
+    <label>Dog Name</label>
+    <input type="text" id="dog_name" placeholder="e.g. Rex" maxlength="24">
+    <p class="hint">It's also the address of DogC's page: "Rex" → rex.local. Setting it up again after a reset? Use the same name as before to bring your lists back from the NAS.</p>
+    <label>Dashboard Security Password (min 8 chars)</label>
+    <input type="password" id="ap_pass" autocomplete="new-password" placeholder="Enter security password" minlength="8" maxlength="63">
+    <label>Confirm Security Password</label>
+    <input type="password" id="ap_pass2" autocomplete="new-password" placeholder="Repeat security password" minlength="8" maxlength="63">
+    <div class="err" id="err1">Passwords do not match or are shorter than 8 characters.</div>
+    <button type="button" onclick="goStep2()">Next: Select Home Wi-Fi &rarr;</button>
+  </div>
+
+  <!-- STEP 2: HOME WI-FI SCAN & PASSWORD -->
+  <div id="s2" class="hidden">
+    <h1>🌐 Step 2: Home Network</h1>
+    <p>Choose your home Wi-Fi. DogC tries it first, with this hotspot still on: if something is wrong, you'll know right away.</p>
+
+    <label>1. Detected Wi-Fi Networks</label>
+    <div class="row">
+      <select id="wifi_select" onchange="onSelectWifi()">
+        <option value="">Scanning nearby networks...</option>
+      </select>
+      <button type="button" class="scanbtn" onclick="scanWifi()">↻ Scan</button>
+    </div>
+
+    <div id="credentialsBox" class="hidden">
+      <label>2. Selected Network Name (SSID)</label>
+      <input type="text" id="wifi_ssid" placeholder="Home Wi-Fi SSID">
+
+      <label>3. Home Wi-Fi Password</label>
+      <input type="password" id="wifi_pass" placeholder="Enter router Wi-Fi password">
+
+      <div class="err" id="err2">Please verify the Wi-Fi name.</div>
+      <button type="button" id="saveBtn" onclick="submitSetup()">Try & Join Home Wi-Fi</button>
+    </div>
+    <div id="testBox" class="hidden" style="margin-top:12px"></div>
+
+    <button type="button" class="sec" onclick="goStep1()">&larr; Back</button>
+  </div>
+
+  <!-- REBOOT SCREEN -->
+  <div id="sReboot" class="hidden" style="text-align:center;padding:12px 0">
+    <h1>✅ Setup Complete!</h1>
+    <p style="color:#e2e8f0">Your DogC <b id="newSsidLbl" style="color:#38bdf8;font-size:19.5px"></b> <span id="doneWhat">joined your home Wi-Fi and is restarting on it.</span></p>
+    <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;margin:14px 0;text-align:left;font-size:15px;color:#cbd5e1;line-height:1.6">
+      <b>Next steps:</b><br>
+      1. Reconnect your phone/PC to your <b>home Wi-Fi</b>.<br>
+      2. Open your browser at:<br>
+      <span id="doneIpRow">&nbsp;&nbsp;&bull; <b style="color:#38bdf8;font-size:19px" id="doneIp"></b> &larr; <b>write it down or bookmark it</b><br></span>
+      &nbsp;&nbsp;&bull; or <b style="color:#38bdf8" id="doneHost">http://dogc.local</b> <span style="color:#94a3b8">(not on every phone)</span><br>
+      3. Unlock with your security password (save it in your browser).<br>
+      <span style="color:#94a3b8">Lost the address? It's in your Wi-Fi router's list of devices, under the name you gave DogC.</span>
+    </div>
+    <button type="button" onclick="forceReboot()">🔄 Restart now</button>
+  </div>
+</div>
+
+<script>
+function goStep2(){
+  let n=document.getElementById('dog_name').value.trim();
+  let p1=document.getElementById('ap_pass').value;
+  let p2=document.getElementById('ap_pass2').value;
+  if(!n || p1.length<8 || p1!==p2){
+    document.getElementById('err1').style.display='block';
+    return;
+  }
+  document.getElementById('err1').style.display='none';
+  document.getElementById('s1').classList.add('hidden');
+  document.getElementById('s2').classList.remove('hidden');
+  document.getElementById('bar2').classList.add('on');
+  scanWifi();
+}
+
+function goStep1(){
+  document.getElementById('s2').classList.add('hidden');
+  document.getElementById('s1').classList.remove('hidden');
+  document.getElementById('bar2').classList.remove('on');
+}
+
+async function scanWifi(){
+  let sel = document.getElementById('wifi_select');
+  sel.innerHTML = '<option value="">Scanning Wi-Fi...</option>';
+  document.getElementById('credentialsBox').classList.add('hidden');
+  try {
+    let r = await fetch('/api/wifi/scan');
+    let nets = await r.json();
+    sel.innerHTML = '<option value="">-- Choose your Wi-Fi --</option>';
+    nets.forEach(n => {
+      let opt = document.createElement('option');
+      opt.value = n.ssid;
+      opt.textContent = n.ssid + ' (' + n.rssi + ' dBm)';
+      sel.appendChild(opt);
+    });
+    let man = document.createElement('option');
+    man.value = '__MANUAL__';
+    man.textContent = '+ Hidden / Manual SSID...';
+    sel.appendChild(man);
+  } catch(e) {
+    sel.innerHTML = '<option value="__MANUAL__">Enter SSID manually</option>';
+    onSelectWifi();
+  }
+}
+
+function onSelectWifi(){
+  let val = document.getElementById('wifi_select').value;
+  let credBox = document.getElementById('credentialsBox');
+  let ssidInput = document.getElementById('wifi_ssid');
+
+  if(!val){
+    credBox.classList.add('hidden');
+    ssidInput.value = '';
+    return;
+  }
+  credBox.classList.remove('hidden');
+  if(val === '__MANUAL__'){
+    ssidInput.value = '';
+    ssidInput.focus();
+  } else {
+    ssidInput.value = val;
+    document.getElementById('wifi_pass').focus();
+  }
+}
+
+function testMsg(html){let b=document.getElementById('testBox');b.innerHTML=html;b.classList.remove('hidden')}
+function resetSave(){let btn=document.getElementById('saveBtn');btn.disabled=false;btn.innerText='Try & Join Home Wi-Fi'}
+
+async function submitSetup(force){
+  let dog = document.getElementById('dog_name').value.trim();
+  let apPass = document.getElementById('ap_pass').value;
+  let ssid = document.getElementById('wifi_ssid').value.trim();
+  let pass = document.getElementById('wifi_pass').value;
+
+  if(!ssid){
+    document.getElementById('err2').style.display='block';
+    return;
+  }
+  if(pass && pass.length<8){alert('A Wi-Fi password has at least 8 characters.');return}
+  let btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.innerText = force ? 'Saving...' : 'Trying...';
+
+  let body = new URLSearchParams({dog_name: dog, ap_pass: apPass, wifi_ssid: ssid, wifi_pass: pass, force: force ? '1' : '0'});
+  // The page's address after the setup: the name made DNS-safe, as DogC does ("DogC Home" -> dogc-home)
+  let host = dog.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '') || 'dogc';
+  document.getElementById('doneHost').textContent = 'http://' + host + '.local';
+  document.getElementById('newSsidLbl').innerText = dog;
+
+  try {
+    let res = await fetch('/save-net', {method: 'POST', body: body});
+    if (!res.ok) { alert('Save failed: ' + await res.text()); resetSave(); return; }
+  } catch(e) {
+    // The phone lost DogC's hotspot for a moment (it happens right after a Wi-Fi scan):
+    // nothing was saved, say so instead of announcing a restart that won't come
+    alert('DogC did not get the settings (the connection to DogC-Setup dropped for a moment). Check that the phone is still on DogC-Setup and try again.');
+    resetSave();
+    return;
+  }
+  if (force) { done(''); return; }
+
+  testMsg('⏳ DogC is joining <b>' + esc(ssid) + '</b>… up to 30 seconds.<br><span style="color:#94a3b8">If this phone leaves DogC-Setup for a moment, connect it back to DogC-Setup: the answer waits here.</span>');
+  let t0 = Date.now();
+  while (Date.now() - t0 < 120000) {
+    await new Promise(r => setTimeout(r, 1500));
+    let j;
+    try { j = await (await fetch('/api/setup/test', {cache: 'no-store'})).json(); } catch(e) { continue; }   // Off the hotspot for a moment
+    if (j.st == 'ok') { done(j.ip); return; }
+    if (j.st == 'fail') {
+      testMsg('<div style="color:#f87171;margin-bottom:8px">❌ DogC could not join <b>' + esc(ssid) + '</b>: ' + esc(j.why) + '.</div>' +
+        '<span style="color:#94a3b8">Check the password (capital letters count) and that DogC is not too far from the router, then try again. Setting DogC up away from home? Save it anyway: it joins the Wi-Fi once it is there.</span>' +
+        '<button type="button" class="sec" onclick="submitSetup(true)">Save anyway</button>');
+      resetSave();
+      return;
+    }
+  }
+  testMsg('⚠️ No answer from DogC. Connect this phone to DogC-Setup again and reload the page: if DogC joined your Wi-Fi, it is already set up (look for it in your router\'s list of devices).');
+  resetSave();
+}
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
+
+function forceReboot(){
+  fetch('/api/reboot').catch(()=>{});
+  alert('Restarting. Connect this phone to your home Wi-Fi, then open ' + (document.getElementById('doneIp').textContent || document.getElementById('doneHost').textContent));
+}
+
+function done(ip){
+  document.getElementById('s2').classList.add('hidden');
+  document.getElementById('doneIpRow').hidden = !ip;
+  document.getElementById('doneIp').textContent = ip ? 'http://' + ip : '';
+  document.getElementById('doneWhat').textContent = ip ? 'joined your home Wi-Fi and is restarting on it.' : 'is restarting and will join your home Wi-Fi when it can.';
+  document.getElementById('sReboot').classList.remove('hidden');
+}
+</script>
+</body>
+</html>

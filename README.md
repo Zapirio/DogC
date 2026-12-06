@@ -1,0 +1,109 @@
+# 🐶 DogC
+
+A small home network guard on a tiny ESP32 board. DogC sits on your Wi-Fi,
+watches it all day and tells you in plain words when something looks wrong:
+on its own web page and, if you want, instantly on Telegram.
+
+It's built for people who are not network experts: every check explains what it
+found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
+
+- **Boards:** ESP32-C3 (DevKitM-1, SuperMini) and ESP32-S3 SuperMini, 4 MB flash.
+- **Install:** from the browser, with the USB cable: **[zapirio.github.io/DogC](https://zapirio.github.io/DogC/)**
+  (Chrome or Edge on a computer). Choose the board, press Install. The same page updates
+  DogC, and brings back a board that doesn't start.
+- **Updates:** *System › Update* in the dashboard. DogC looks for a new version on GitHub
+  once a day and tells you; Install takes about 2 minutes, settings and lists stay.
+- **Setup:** power it, join the `DogC-Setup` Wi-Fi (password `Fido123456`), give it a name, a password
+  and your home Wi-Fi. Then open `http://<name>.local`.
+- **Changing the Wi-Fi:** *System › Wi-Fi* in the dashboard. If DogC can't reach
+  its Wi-Fi for 2 minutes (new router, new password, too far), it turns on a hotspot:
+  `DogC-Rescue` with the same password as that Wi-Fi, if DogC already joined it with
+  that password, otherwise `DogC-Setup` with `Fido123456` (as at the first setup).
+  Join it, log in and change the Wi-Fi there, no reset needed. The hotspot goes away
+  once the Wi-Fi works again.
+- **Light by design:** one task at a time, short steps, low RAM. Nothing to install
+  on your router or your phone.
+- **Optional companion, compatible with QuasiPC** (the micro NAS running QuasiOS): it keeps the history and the backups,
+  since DogC itself has very little memory.
+
+## Features
+
+### Your home network
+| Feature | What it does |
+|---|---|
+| 🛡️ **Network Devices** | Lists every device on your Wi-Fi, with its name when the network knows it. Mark yours as trusted: you're warned when an unknown one shows up. |
+| 🔌 **Router Ports Vulnerability** | Checks the 60 most common "doors" (ports) of your router once a day, slowly, and explains each one. Optional very slow deep scan of all 65,535 ports in idle time (about 4 days a round). |
+| 🌐 **Online Ports Vulnerability** | Asks the router (UPnP) which ports apps and devices opened to the internet by themselves, and who opened them. Read only. |
+| 📡 **Bluetooth Radar** | Shows the Bluetooth devices around DogC. The watch remembers devices that keep coming back and warns about unknown tracker tags (AirTag, Tile, SmartTag) that stay near you. |
+| 📶 **Wi-Fi security** | Checks how your Wi-Fi is protected (WPA2/WPA3, old WPA, WEP, no password) and whether WPS is on. Warns if it suddenly gets weaker. |
+
+### Advanced Security
+| Feature | What it does |
+|---|---|
+| 🍯 **Honeypot Trap** | Fake old Telnet and FTP services: nothing at home should touch them, so any visit is a warning sign. Reports what the intruder typed. |
+| 🐤 **Canary Login Page** | A hidden fake login page: anyone opening it, or typing a password, is reported. |
+| 🌊 **DoS Attack Detection** | Watches how your router responds and warns if it stops answering or becomes very slow. |
+| 🕵️ **Man-in-the-middle Watchout** | Warns if your router suddenly answers from a different device (ARP poisoning). |
+| 👯 **Evil Twin Detector** | Warns if a copy of your Wi-Fi name appears nearby, especially an open one. |
+| 🧭 **DNS Hijack Check** | Checks that a famous internet address still leads to the right place. |
+| 🌙 **Unknown Device at Night** | An untrusted device joining your Wi-Fi between midnight and 6 am is reported right away. |
+| 🚪 **Risky Services on Your Devices** | Once a day, looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
+| 🎭 **Fake Router Check** | Checks that the network settings DogC receives still come from your router (rogue DHCP). Plus an experimental on-request scan for fake routers. |
+
+### Online
+| Feature | What it does |
+|---|---|
+| 🔗 **Link Checking** | Checks your websites regularly: down, errors, slow, untrusted or expiring certificates. |
+| ₿ **Bitcoin Watch** | Watch-only: warns the moment coins move on your addresses, even before confirmation. Uses your own node (recommended) or mempool.space. |
+
+### Alerts, backup and system
+| Feature | What it does |
+|---|---|
+| 📲 **Telegram Alerts** | Instant messages on your phone, with a queue that survives outages and restarts, priorities, and a silent daily "still guarding" check-in. |
+| 🗄️ **NAS Backup** (compatible with QuasiPC) | Over ESP-NOW, no router setup: every log line goes into a daily log on the QuasiPC; lists and settings are copied and can be restored after a reset. Passwords, Wi-Fi name and Telegram details never leave DogC. |
+| 🎛️ **Commands from QuasiPC** | Optional, off by default: QuasiPC's Q Automate can start a check on DogC (links, router ports, Bitcoin, a backup), write a note in its log, or ask it a value (status, alerts, devices, Bluetooth, router time, memory, uptime) and use the answer in its rules. Nothing can change Wi-Fi, passwords, lists or Telegram. |
+| 🔘 **Reset notice** | A factory reset (button or dashboard) is reported to the NAS and Telegram before everything is erased. |
+| ⚙️ **Dashboard** | Activity, alerts, CPU / RAM / storage use, closable banners for things to fix, name and password. Login protected, per-device lockout after wrong passwords. |
+
+Features that only make sense as instant alerts need Telegram. The checks (UPnP,
+risky services, fake router, Wi-Fi security) also work without it: results on
+the dashboard and in the logs.
+
+## For developers
+
+- `src/`, `include/`: the firmware (PlatformIO, Arduino-ESP32 3.x).
+- `web/`: the dashboard, login and setup pages. They're gzipped into the firmware
+  by `tools/build_web.py` before each build.
+- `tools/`: checks that run on the PC, no board needed. They use the real code:
+  - `web_check/check.py` checks the pages (JavaScript syntax, element ids).
+  - `nas_sim/` runs DogC ↔ NAS, with both firmwares' code.
+  - `upnp_sim/` runs the UPnP, device and fake-router checks against fake routers.
+- `updater/`: the DogC Updater, a small program in the second program slot that
+  installs a new DogC from GitHub (DogC is too big to keep two copies of itself on 4 MB).
+- `installer/`: the web installer (esptool-js), published on GitHub Pages with the files
+  of the latest release by `.github/workflows/pages.yml`.
+- A release: raise `DOGC_VERSION` in `include/config.h`, run `python3 tools/release.py`
+  (builds every board, DogC and updater, into `release/`), then
+  `gh release create $(cat release/TAG) release/* --title "DogC $(cat release/TAG)"`.
+  Boards find it by themselves; the web installer is redeployed.
+- `DEV_NOTES.txt`: ideas for the next versions (Telegram commands…) and decisions to keep.
+
+## Support the project
+
+DogC is free and open source. If it is useful to you:
+
+- 🛒 [Shop](https://www.zapirio.com/esp32-shop/): ESP32 boards, gadgets and the **3D-print files of the DogC cases**
+- ❤️ [Donate](https://brev.link/donation)
+- ▶️ [YouTube](https://www.youtube.com/@Zapirio) · ✈️ [Telegram](https://t.me/zapirio) · 🐙 [GitHub](https://github.com/Zapirio)
+
+The same links are at the bottom of the dashboard.
+
+## License
+
+The code is released under the [Apache License 2.0](LICENSE): you may use,
+change, share and sell it, keeping [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+The name **DogC** and the Zapirio brand are not part of that license, and the
+3D-print files of the cases are sold separately. Everything about licenses,
+names, 3D files and third-party software is in [`LICENSING.md`](LICENSING.md).
+
+Use DogC only on networks you own or are allowed to check.
