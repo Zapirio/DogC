@@ -1,4 +1,6 @@
 #include "monitor/upnp_watch.h"
+#include "core/timing.h"
+#include "core/probe_gate.h"
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include "core/network_manager.h"
@@ -14,7 +16,6 @@ uint32_t UpnpWatchModule::_lastSec = 0;
 bool     UpnpWatchModule::_dismissed = false;
 String   UpnpWatchModule::_why;
 
-static const uint32_t UPNP_EVERY_MS   = 3600000UL;   // Every hour ("regularly" on the dashboard)
 static const uint32_t UPNP_FIRST_MS   = 600000UL;    // First check 10 minutes after start (see config.h)
 static const uint32_t SSDP_WAIT_MS    = 3000UL;
 static const uint32_t HTTP_TIMEOUT_MS = 3000UL;
@@ -572,7 +573,7 @@ bool UpnpWatchModule::isDue() {
     if (!_cfg || !_cfg->upnpEnabled) return false;
     uint32_t now = millis();
     if (!s_ranOnce) return now >= UPNP_FIRST_MS;
-    return now - s_lastRunMs >= UPNP_EVERY_MS;
+    return now - s_lastRunMs >= Timing::ms(Timing::UPNP);
 }
 
 void UpnpWatchModule::abort() {
@@ -585,6 +586,7 @@ bool UpnpWatchModule::runStep() {
     if (!NetManager.isUplinkConnected()) { abort(); return true; }
     switch (s_phase) {
         case PH_IDLE:
+            if (!ProbeGate::take()) return false;    // Each question to the router goes through the gate
             s_ranOnce = true;
             s_lastRunMs = millis();
             s_why = String();
@@ -605,6 +607,7 @@ bool UpnpWatchModule::runStep() {
         }
 
         case PH_DESC:
+            if (!ProbeGate::take()) return false;
             if (!readDescription()) { finish(3); freeScan(); return true; }
             s_try = -1;
             for (int8_t i = 0; i < 3 && s_try < 0; i++) if (s_ctl[i].length()) s_try = i;
@@ -616,6 +619,7 @@ bool UpnpWatchModule::runStep() {
             return false;
 
         case PH_LIST: {
+            if (!ProbeGate::take()) return false;
             int8_t r = readEntry(s_idx);
             if (r < 0) {
                 // This service can't answer: try the next one (e.g. PPP on a DSL modem), from the start

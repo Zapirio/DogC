@@ -1,4 +1,5 @@
 #include "core/network_manager.h"
+#include "core/timing.h"
 #include "core/activity_log.h"
 #include "core/nas_link.h"
 #include <mdns.h>
@@ -193,10 +194,16 @@ void DogNetworkManager::loop() {
             if (!_wifiOk) { _wifiOk = true; Storage.saveUInt("wifi_ok", 1); }   // This password works
             // The hotspot goes 30 s after the Wi-Fi works; a phone still on it (many stay on a
             // network they joined) keeps it at most 3 minutes, to see that it worked
-            if (_rescue && now - _upSince >= RESCUE_OFF_MS &&
+            // With the internet check on, the check decides (the Wi-Fi alone may be cut off)
+            if (Timing::get(Timing::NET)) checkInternet(now);
+            else if (_netDown) { _netDown = false; _netFails = 0; }   // Check turned off
+            else if (_rescue && now - _upSince >= RESCUE_OFF_MS &&
                 (WiFi.softAPgetStationNum() == 0 || now - _upSince >= 180000UL)) stopRescue();
         } else {
             _upSince = 0;
+            _netNextAt = 0;
+            _netFails = 0;
+            _netOkSince = 0;
             if (!_downSince) _downSince = now | 1;
             if (!_rescue && now - _downSince >= RESCUE_AFTER_MS) startRescue();
 
@@ -249,6 +256,62 @@ void DogNetworkManager::loop() {
     }
 }
 
+// ============================================================================
+// INTERNET CHECK (rescue hotspot)
+// Every few minutes (System, 5 by default) DogC tries to open a connection to two big
+// public servers (Cloudflare and Google DNS, port 443/53): one answer is enough. No answer
+// from either: again after 10 s; still none = no internet, the hotspot comes on. The checks
+// go on at the same pace; the first one that works turns the hotspot off (a phone still
+// on it keeps it at most 3 more minutes, to see that it worked).
+// ============================================================================
+bool DogNetworkManager::internetOk() {
+    static const uint8_t HOSTS[][4] = {{1, 1, 1, 1}, {8, 8, 8, 8}};
+    static const uint16_t PORTS[]   = {443, 53};
+    for (uint8_t i = 0; i < 2; i++) {
+        WiFiClient c;
+        bool ok = c.connect(IPAddress(HOSTS[i][0], HOSTS[i][1], HOSTS[i][2], HOSTS[i][3]), PORTS[i], 3000);
+        c.stop();
+        if (ok) return true;
+    }
+    return false;
+}
+
+void DogNetworkManager::checkInternet(unsigned long now) {
+    uint32_t every = Timing::ms(Timing::NET);
+    if (now - _upSince < 20000UL) return;                 // Just joined: let the address settle
+    if (!_netNextAt) _netNextAt = (_rescue ? now : now + every) | 1;   // Hotspot on: check at once
+    if ((int32_t)(now - _netNextAt) < 0) return;
+
+    if (internetOk()) {
+        if (_netFails >= 2 || _netDown) Serial.println(F("[NET] Internet check: back"));
+        _netFails = 0;
+        _netDown = false;
+        _netNextAt = (now + every) | 1;
+        if (_rescue) {
+            if (!_netOkSince) _netOkSince = now | 1;
+            // A phone still on the hotspot keeps it a little (at most 3 min): look again in 30 s
+            if (WiFi.softAPgetStationNum() == 0 || now - _netOkSince >= 180000UL) { stopRescue(); _netOkSince = 0; }
+            else _netNextAt = (now + 30000UL) | 1;
+        }
+        return;
+    }
+    _netOkSince = 0;
+    if (++_netFails < 2) {                                // Once could be a hiccup: again in 10 s
+        Serial.println(F("[NET] Internet check: no answer, again in 10 s"));
+        _netNextAt = (now + 10000UL) | 1;
+        return;
+    }
+    _netNextAt = (now + every) | 1;
+    if (_netFails == 2) Serial.println(F("[NET] Internet check: no internet"));
+    if (_netFails < 255) _netFails++;
+    if (!_netDown) {
+        _netDown = true;
+        ActivityLog.add("WIFI", false, "No internet on " + _targetSsid + (_rescue ? "" : ": hotspot on"));
+    }
+    if (!_rescue) startRescue();
+    _rescueForNet = true;
+}
+
 // Before a planned restart: tells the router DogC is leaving (a deauth), so it doesn't
 // keep a stale entry for DogC and ignore it for a while when it comes back
 void DogNetworkManager::leaveForRestart() {
@@ -260,25 +323,29 @@ void DogNetworkManager::leaveForRestart() {
 
 void DogNetworkManager::startRescue() {
     if (!_cfg) return;
-    Serial.printf("[NET] No Wi-Fi '%s' for %lu s: rescue hotspot on\n", _targetSsid.c_str(), RESCUE_AFTER_MS / 1000);
+    bool online = WiFi.status() == WL_CONNECTED;   // On the Wi-Fi, but no internet (checkInternet)
+    if (online) Serial.println(F("[NET] No internet: rescue hotspot on"));
+    else Serial.printf("[NET] No Wi-Fi '%s' for %lu s: rescue hotspot on\n", _targetSsid.c_str(), RESCUE_AFTER_MS / 1000);
     WiFi.mode(WIFI_AP_STA);
     _rescueHome = _wifiOk && _targetPass.length() >= 8;
     _rescueSsid = _rescueHome ? RESCUE_HOME_SSID : FACTORY_AP_SSID;
     startAccessPoint(_rescueSsid, _rescueHome ? _targetPass : String(FACTORY_AP_PASS), true);
     _rescue = true;
+    if (online) return;                              // (logged by checkInternet)
     String why = whyNot();
     Serial.printf("[NET] Why: %s (reason %u)\n", why.c_str(), _reason);
     ActivityLog.add("WIFI", false, "Can't reach " + _targetSsid + ": hotspot " + _rescueSsid + " on");   // (80 characters at most)
 }
 
 void DogNetworkManager::stopRescue() {
-    Serial.println(F("[NET] Wi-Fi back: rescue hotspot off"));
+    Serial.println(_rescueForNet ? F("[NET] Internet back: rescue hotspot off") : F("[NET] Wi-Fi back: rescue hotspot off"));
     _dnsServer.stop();
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     _captiveActive = false;
     _rescue = false;
-    ActivityLog.add("WIFI", true, "Wi-Fi " + _targetSsid + " back, hotspot " + _rescueSsid + " off");
+    ActivityLog.add("WIFI", true, (_rescueForNet ? String("Internet back") : "Wi-Fi " + _targetSsid + " back") + ", hotspot " + _rescueSsid + " off");
+    _rescueForNet = false;
 }
 
 String DogNetworkManager::whyNot() const {

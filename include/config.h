@@ -11,7 +11,7 @@
 
 // The version, and where new ones are published (System › Update, tools/release.py).
 // BOARD_ID (set in platformio.ini) names this board's files in a release.
-#define DOGC_VERSION        "1.0.2"
+#define DOGC_VERSION        "1.0.3"
 #ifndef UPDATE_REPO
 #define UPDATE_REPO         "Zapirio/DogC"
 #endif
@@ -65,20 +65,16 @@
 // address in a burst (that is what an attack looks like) and stop answering them, even
 // on the Wi-Fi itself: DogC then can't join its own network. None runs in the first
 // minutes after DogC joins the Wi-Fi.
-#define INTERVAL_ARP_SCAN_MS    900000UL  // Network devices: every 15 minutes
-#define FIRST_ARP_SCAN_MS       180000UL  // First one 3 minutes after the start
-#define INTERVAL_CRYPTO_MS      60000UL   // Bitcoin watch via public API: every minute
-#define INTERVAL_BTC_LOCAL_MS   30000UL   // Bitcoin watch via your own node: every 30 seconds
-#define INTERVAL_LINKS_MS       21600000UL // Link checking: 4 times a day (every 6 h)
-// Bluetooth radar timing: chosen by the user (1-15 min), see monitor/ble_radar.h
-#define INTERVAL_PORT_SCAN_MS   86400000UL // Router port check: once a day
-#define FIRST_PORT_SCAN_MS      1200000UL  // First one 20 minutes after the start
-#define DEEP_SCAN_STEP_MS       5000UL    // Deep port scan: 1 port every 5 s in idle time (~4 days per cycle)
+#define PROBE_GAP_MS            4000UL    // At most one probe of the home network every 4 s, all checks together (core/probe_gate.h)
+// How often each check runs, and the speed of the port checks: chosen by the user in the
+// dashboard, see core/timing.h (defaults: devices every 30 min, router ports once a day at
+// 5 a minute, Bitcoin every 10 min, links every 6 h, Evil Twin every 10 min...).
+// Bluetooth radar timing: chosen by the user too (1-15 min), see monitor/ble_radar.h
+#define FIRST_ARP_SCAN_MS       180000UL  // First network scan 3 minutes after the start
+#define FIRST_PORT_SCAN_MS      1200000UL // First router port check 20 minutes after the start
+#define ARP_STEP_MS             250UL     // Network scan: one address every 0.25 s (~1 min a round, then the names)
 #define DEEP_SCAN_SAVE_EVERY    60        // Save deep scan progress to NVS every N ports
 #define HEALTH_PING_INTERVAL_MS 15000UL   // DoS attack detection: one ping every 15 seconds
-#define INTERVAL_EVILTWIN_MS    600000UL  // Evil Twin scan: every 10 min (a Wi-Fi scan briefly disturbs the radio)
-#define INTERVAL_MITM_MS        30000UL   // MITM watchout: every 30 s (reads the ARP table, very light)
-#define INTERVAL_DNS_MS         1800000UL // DNS hijack check: every 30 min (a DNS lookup can block briefly)
 #define RETRY_LOW_HEAP_MS       15000UL   // Retry delay when a task is postponed for low RAM
 #define COOLDOWN_TLS_MS         2000UL    // Pause after a TLS task (Telegram, HTTPS) so the heap settles
 #define COOLDOWN_LIGHT_MS       300UL     // Pause after a light task

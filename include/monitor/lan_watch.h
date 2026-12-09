@@ -14,7 +14,7 @@
 //
 // 🌙 Unknown device at night (default on, needs Telegram: it is an instant alert)
 //    An untrusted device that *arrives* between 00:00 and 06:00 (local time),
-//    i.e. was not seen for at least 30 min, is reported 🔴, at most once a night
+//    i.e. was not seen for at least an hour, is reported 🔴, at most once a night
 //    per device. Needs the clock from the internet.
 #define LANP_PORTS 7
 
@@ -27,6 +27,7 @@ public:
     static bool runStep();
     static void abort();
     static uint8_t  progress();
+    static uint32_t etaSec();     // Seconds left in the running round (one port every PROBE_GAP_MS)
     static uint32_t getLastCheckSec() { return _lastSec; }
     static uint8_t  maskOf(const uint8_t* mac);            // Bits of the ports open on that device
     static String   servicesOf(uint8_t mask);              // "Telnet, FTP"

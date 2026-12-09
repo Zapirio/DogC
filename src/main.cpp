@@ -21,6 +21,7 @@
 #include "monitor/ble_radar.h"
 #include "core/cpu_load.h"
 #include "core/nas_link.h"
+#include "core/timing.h"
 #include "monitor/wifi_sec.h"
 #include "monitor/upnp_watch.h"
 #include "monitor/lan_watch.h"
@@ -123,6 +124,7 @@ void setup() {
 
     // 2. Carica configurazione salvata
     sysConfig = Storage.loadConfig();
+    Timing::begin();                     // How often each check runs (chosen in the dashboard)
 
     // NAS Backup first, so it also keeps the boot messages (does nothing if off)
     NasLink::begin(&sysConfig);

@@ -1,4 +1,5 @@
 #include "security/arp_scanner.h"
+#include "core/probe_gate.h"
 #include "core/activity_log.h"
 #include "monitor/lan_watch.h"
 
@@ -22,6 +23,8 @@ uint8_t   ArpScannerModule::_scanCount = 0;
 bool      ArpScannerModule::_scanTruncated = false;
 uint16_t  ArpScannerModule::_nextHost = 1;
 unsigned long ArpScannerModule::_batchSentMs = 0;
+unsigned long ArpScannerModule::_harvestMs = 0;
+unsigned long ArpScannerModule::_nameSentMs = 0;
 IPAddress ArpScannerModule::_localIp;
 IPAddress ArpScannerModule::_gatewayIp;
 uint8_t   ArpScannerModule::_myMac[6] = {0};
@@ -171,13 +174,10 @@ bool ArpScannerModule::runScanStep() {
         _scanCount     = 0;
         _scanTruncated = false;
         _nextHost      = 1;
+        _batchSentMs   = 0;               // Nothing asked yet: the first request waits for the gate
+        _harvestMs     = 0;
         _phase         = PH_ARP;
-        Serial.println(F("[ARP] Starting LAN subnet scan..."));
-
-        if (!sendBatch()) {
-            abortScan("Network interface not ready");
-            return true;
-        }
+        Serial.println(F("[ARP] Starting LAN subnet scan (one address every 0.25 s)..."));
         return false;
     }
 
@@ -187,12 +187,19 @@ bool ArpScannerModule::runScanStep() {
     }
 
     if (_phase == PH_ARP) {
-        // Give devices time to reply to the last batch
-        if (millis() - _batchSentMs < ARP_BATCH_WAIT_MS) return false;
-
-        harvestArpTable();
+        uint32_t now = millis();
+        // Read the table often: it holds only 10 entries, replies arrive within ~0.5 s
+        if (_batchSentMs && now - _harvestMs >= ARP_HARVEST_MS) {
+            harvestArpTable();
+            _harvestMs = now;
+        }
 
         if (_nextHost > 254) {
+            // Everyone asked: give the last ones time to reply, read the table a last time
+            if (_batchSentMs && now - _batchSentMs < ARP_BATCH_WAIT_MS) return false;
+            if (_batchSentMs) harvestArpTable();
+            _batchSentMs = 0;
+            ProbeGate::touch();                 // The other checks wait a little after the round
             publishResults();
             if (startNamePhase()) {
                 _phase = PH_NAMES;
@@ -203,6 +210,10 @@ bool ArpScannerModule::runScanStep() {
             return true;
         }
 
+        // The round starts when the gate is free, then holds it: one address every ARP_STEP_MS
+        if (!_batchSentMs) { if (!ProbeGate::take()) return false; }
+        else if (now - _batchSentMs < ARP_STEP_MS) return false;
+        else ProbeGate::touch();
         if (!sendBatch()) {
             abortScan("Network interface lost during scan");
             return true;
@@ -234,7 +245,7 @@ bool ArpScannerModule::sendBatch() {
         etharp_request(nif, &target);
         sent++;
     }
-    _batchSentMs = millis();
+    _batchSentMs = millis() | 1;   // (0 = nothing waiting)
     return true;
 }
 
@@ -431,6 +442,13 @@ bool ArpScannerModule::stepNamePhase() {
     pollNameReplies();
 
     if (_nameIdx < _deviceCount) {
+        // Skip the devices that already have a name; one question every ARP_STEP_MS
+        while (_nameIdx < _deviceCount && !(_nameMask & (1UL << _nameIdx))) _nameIdx++;
+        if (_nameIdx < _deviceCount) {
+            if (millis() - _nameSentMs < ARP_STEP_MS) return false;
+            _nameSentMs = millis();
+            ProbeGate::touch();
+        }
         uint8_t sent = 0;
         while (_nameIdx < _deviceCount && sent < NAME_DEVICES_PER_STEP) {
             uint8_t i = _nameIdx++;

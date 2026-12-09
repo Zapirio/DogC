@@ -76,6 +76,7 @@ private:
     void handleBleUntrust();
     void handleBleForget();
     void handleBleSettings();
+    void handleTiming();
 
     // System
     void handleIdentity();

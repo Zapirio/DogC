@@ -22,6 +22,10 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
   that password, otherwise `DogC-Setup` with `Fido123456` (as at the first setup).
   Join it, log in and change the Wi-Fi there, no reset needed. The hotspot goes away
   once the Wi-Fi works again.
+- **Internet check:** every 5 minutes (choose how often, or turn it off, in
+  *System › Internet check*) DogC checks it can reach the internet. No answer, and
+  again none 10 seconds later: the same hotspot comes on, so you can still reach the
+  dashboard; it goes away as soon as a check finds the internet again.
 - **Light by design:** one task at a time, short steps, low RAM. Nothing to install
   on your router or your phone.
 - **Optional companion, compatible with QuasiPC** (the micro NAS running QuasiOS): it keeps the history and the backups,
@@ -33,7 +37,7 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 | Feature | What it does |
 |---|---|
 | 🛡️ **Network Devices** | Lists every device on your Wi-Fi, with its name when the network knows it. Mark yours as trusted: you're warned when an unknown one shows up. |
-| 🔌 **Router Ports Vulnerability** | Checks the 60 most common "doors" (ports) of your router once a day, slowly, and explains each one. Optional very slow deep scan of all 65,535 ports in idle time (about 4 days a round). |
+| 🔌 **Router Ports Vulnerability** | Checks the 60 most common "doors" (ports) of your router once a day, slowly, and explains each one. Optional very slow deep scan of all 65,535 ports in idle time (about 9 days a round at the default speed). |
 | 🌐 **Online Ports Vulnerability** | Asks the router (UPnP) which ports apps and devices opened to the internet by themselves, and who opened them. Read only. |
 | 📡 **Bluetooth Radar** | Shows the Bluetooth devices around DogC. The watch remembers devices that keep coming back and warns about unknown tracker tags (AirTag, Tile, SmartTag) that stay near you. |
 | 📶 **Wi-Fi security** | Checks how your Wi-Fi is protected (WPA2/WPA3, old WPA, WEP, no password) and whether WPS is on. Warns if it suddenly gets weaker. |
@@ -48,7 +52,7 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 | 👯 **Evil Twin Detector** | Warns if a copy of your Wi-Fi name appears nearby, especially an open one. |
 | 🧭 **DNS Hijack Check** | Checks that a famous internet address still leads to the right place. |
 | 🌙 **Unknown Device at Night** | An untrusted device joining your Wi-Fi between midnight and 6 am is reported right away. |
-| 🚪 **Risky Services on Your Devices** | Once a day, looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
+| 🚪 **Risky Services on Your Devices** | Once a day (by default), looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
 | 🎭 **Fake Router Check** | Checks that the network settings DogC receives still come from your router (rogue DHCP). Plus an experimental on-request scan for fake routers. |
 
 ### Online
@@ -65,6 +69,13 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 | 🎛️ **Commands from QuasiPC** | Optional, off by default: QuasiPC's Q Automate can start a check on DogC (links, router ports, Bitcoin, a backup), write a note in its log, or ask it a value (status, alerts, devices, Bluetooth, router time, memory, uptime) and use the answer in its rules. Nothing can change Wi-Fi, passwords, lists or Telegram. |
 | 🔘 **Reset notice** | A factory reset (button or dashboard) is reported to the NAS and Telegram before everything is erased. |
 | ⚙️ **Dashboard** | Activity, alerts, CPU / RAM / storage use, closable banners for things to fix, name and password. Login protected, per-device lockout after wrong passwords. |
+
+**You choose how often.** Every periodic check has its own "every…" setting in the
+dashboard (network devices, router ports and their speed in ports a minute, the deep
+scan speed, online ports, links, Bitcoin at most once every 10 minutes, Evil Twin,
+man-in-the-middle, DNS, risky services). Each check itself runs as fast as it safely
+can; if your router is touchy and cuts DogC off, space the checks out without touching
+the code. Times are approximate: a check waits while another one runs.
 
 Features that only make sense as instant alerts need Telegram. The checks (UPnP,
 risky services, fake router, Wi-Fi security) also work without it: results on

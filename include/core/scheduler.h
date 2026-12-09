@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "core/timing.h"
 #include "config.h"
 #include "core/storage.h"
 #include "core/network_manager.h"
@@ -69,10 +70,10 @@ public:
 
     // Run a check a few seconds from now (after Telegram pairing / list edits)
     void requestPortScanSoon(unsigned long delayMs = 5000UL) {
-        if (_state != SystemState::TASK_PORT_SCAN) _lastPortsMs = millis() - INTERVAL_PORT_SCAN_MS + delayMs;
+        if (_state != SystemState::TASK_PORT_SCAN) _lastPortsMs = millis() - Timing::ms(Timing::PORTS) + delayMs;
     }
-    void requestLinksCheckSoon()   { if (_state != SystemState::TASK_LINK_CHECK) _lastLinksMs = millis() - INTERVAL_LINKS_MS + 3000UL; }
-    void requestBitcoinCheckSoon() { if (_state != SystemState::TASK_CRYPTO_CHECK) _lastCryptoMs = millis() - INTERVAL_CRYPTO_MS * 4; }
+    void requestLinksCheckSoon()   { if (_state != SystemState::TASK_LINK_CHECK) _lastLinksMs = millis() - Timing::ms(Timing::LINKS) + 3000UL; }
+    void requestBitcoinCheckSoon() { if (_state != SystemState::TASK_CRYPTO_CHECK) _lastCryptoMs = millis() - Timing::ms(Timing::BTC) - 60000UL; }
 
 private:
     SystemConfig* _cfg = nullptr;
@@ -90,7 +91,7 @@ private:
     unsigned long _cooldownStart  = 0;
     unsigned long _cooldownMs     = COOLDOWN_LIGHT_MS;
     unsigned long _taskStartMs    = 0;
-    SystemState   _pausedState    = SystemState::IDLE;   // Task paused by Bitcoin watch
+    SystemState   _pausedState    = SystemState::IDLE;   // Long task paused by Bitcoin, the Bluetooth radar or the Wi-Fi checks
     unsigned long _pausedTaskStart = 0;
     unsigned long _pausedAt       = 0;
 

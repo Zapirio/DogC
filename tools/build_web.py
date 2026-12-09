@@ -1,4 +1,5 @@
-# PlatformIO pre-build step: gzips the web pages in web/ into include/core/web_pages.h.
+# PlatformIO pre-build step: gzips the web pages in web/ into include/core/web_pages.h
+# (and adds the browser's icons, see below).
 #
 # The firmware keeps only the compressed pages (about a quarter of the size) and
 # sends them with "Content-Encoding: gzip": every browser unpacks them by itself.
@@ -28,6 +29,21 @@ for name, fn in PAGES:
     lines.append(f"static const uint8_t {name}[] PROGMEM = {{")
     for i in range(0, len(gz), 24):
         lines.append("  " + ",".join(str(b) for b in gz[i:i + 24]) + ",")
+    lines.append("};")
+    lines.append("")
+# The browser's icons (web/favicon-32.png, web/apple-touch-icon.png: already small PNGs,
+# not packed again), served without login at /favicon.ico (the PNG inside an .ico, which
+# every browser asks by itself) and /apple-touch-icon.png (iPhone home screen, 180 px).
+import struct
+fav = open(os.path.join(ROOT, "web", "favicon-32.png"), "rb").read()
+apl = open(os.path.join(ROOT, "web", "apple-touch-icon.png"), "rb").read()
+ico = struct.pack("<HHHBBBBHHII", 0, 1, 1, 32, 32, 0, 0, 1, 32, len(fav), 22) + fav
+for name, data in (("ICON_FAVICON", ico), ("ICON_APPLE", apl)):
+    report.append(f"{name}: {len(data)} bytes")
+    lines.append(f"static const size_t {name}_LEN = {len(data)};")
+    lines.append(f"static const uint8_t {name}[] PROGMEM = {{")
+    for i in range(0, len(data), 24):
+        lines.append("  " + ",".join(str(b) for b in data[i:i + 24]) + ",")
     lines.append("};")
     lines.append("")
 text = "\n".join(lines)

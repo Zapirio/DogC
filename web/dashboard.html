@@ -84,6 +84,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Vulnerability. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
 <div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it with the USB cable: see <a href="#" onclick="openFw();return false">System › Update</a>. About a minute, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
 <div class="ban" id="rsBan" hidden><p><b>📶 DogC can't reach its Wi-Fi</b><span>It tries <b id="rsSsid"></b> again by itself<span id="rsWhy"></span>. If that Wi-Fi changed (new name or password, another router), choose the right one in <a href="#" onclick="openWifi();return false">System › Wi-Fi</a>.</span></p><button title="Close" aria-label="Close" onclick="rsClose()">✕</button></div>
+<div class="ban" id="nnBan" hidden><p><b>🌐 DogC has no internet</b><span>It is on its Wi-Fi, but can't reach the internet: Telegram alerts wait and arrive later. <span id="nnHs"></span>It checks again by itself every few minutes (<a href="#" onclick="openSys();return false">System › Internet check</a>). Look at your router or your internet line.</span></p><button title="Close" aria-label="Close" onclick="nnClose()">✕</button></div>
 <div class="ban" id="wsBan" hidden><p><b>📶 Your Wi-Fi security</b><span id="wsTxt"></span></p><button title="Close" aria-label="Close" onclick="wsClose()">✕</button></div>
 <div class="res">
   <span>CPU</span><div class="bar"><i id="cpuBar"></i></div><b id="cpuTxt">-</b>
@@ -107,6 +108,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <details class="sec" id="d-lan"><summary>🛡️ Network Devices <span class="meta" id="lanS"></span></summary>
 <p class="note">DogC regularly lists the devices connected to your home network. Mark the ones you know as <b>trusted</b>: you'll be warned when a new, unknown one shows up.</p>
 <div class="row">Automatic scan<input type="checkbox" data-k="arp" onchange="tog(this)"></div>
+<div class="row">Scan every<select data-t="arp" onchange="tmSet(this)"></select></div>
+<p class="meta left">⏱️ Times are approximate: a check waits while another one runs. If your router ever cuts DogC off, space the checks out.</p>
 <p class="meta left" id="lanAt">Loading…</p>
 <ul id="dev"></ul>
 <p></p>
@@ -166,12 +169,16 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <details class="sec" id="d-ports"><summary>🔌 Router Ports Vulnerability <span class="meta" id="portS"></span></summary>
 <p class="note">Your router can have "doors" (ports) open for services like its settings page or file sharing. Some are normal, some can be risky. DogC regularly checks the 60 most common ones and explains them in plain words.</p>
 <div class="row">Automatic quick check<input type="checkbox" data-k="ports" onchange="tog(this)"></div>
+<div class="row">Check every<select data-t="ports" onchange="tmSet(this)"></select></div>
+<div class="row">Speed<select data-t="pspd" onchange="tmSet(this)"></select></div>
+<p class="meta left">Slower is gentler on your router: at 5 ports a minute the 60 ports take about 12 minutes.</p>
 <div class="verdict" id="portV">Loading…</div>
 <ul id="portList"></ul>
 <p class="meta left" id="portAt" style="margin-top:8px"></p>
 <div class="sub">
 <div class="row"><b>🐢 Deep scan (all 65,535 ports)</b><input type="checkbox" data-k="deep" onchange="tog(this)"></div>
-<p>Slowly checks all the other ports in the background, only when DogC has nothing else to do. A full round takes a long time (even a day or more), then it starts again. Progress is kept even after a restart.</p>
+<p>Slowly checks all the other ports in the background, only when DogC has nothing else to do. A full round takes <span id="deepDays">about 9 days</span>, then it starts again. Progress is kept even after a restart.</p>
+<div class="row">Speed<select data-t="dspd" onchange="tmSet(this)"></select></div>
 <div class="bar" style="margin-bottom:6px"><i id="deepBar"></i></div>
 <p class="meta left" id="deepTxt"></p>
 <ul id="deepList"></ul>
@@ -182,6 +189,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <details class="sec" id="d-online"><summary>🌐 Online Ports Vulnerability <span class="meta" id="upS"></span></summary>
 <p class="note">Many apps and devices (game consoles, cameras, file sharing) ask your router to open a door from the internet by themselves, using UPnP. Anyone on the internet can then knock on that door. DogC regularly asks your router which doors are open and who opened them. It only reads: it never changes your router.<br><br>🔴 risky service (remote login, remote desktop, camera stream…) or a device you haven't trusted · ⚠️ worth a look. Works without Telegram too.</p>
 <div class="row">Automatic check<input type="checkbox" data-k="upnp" onchange="tog(this)"></div>
+<div class="row">Check every<select data-t="upnp" onchange="tmSet(this)"></select></div>
 <div class="verdict" id="upV">Loading…</div>
 <ul id="upList"></ul>
 <p class="meta left" id="upAt" style="margin-top:8px"></p>
@@ -191,6 +199,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <details class="sec" id="d-links"><summary>🔗 Link Checking <span class="meta" id="linkS"></span></summary>
 <p class="note">DogC periodically checks your websites.<br>🔴 <b>Down</b>: it answers with an error like 404 (page not found) or 500 (server error), doesn't answer at all, or its security certificate has expired.<br>⚠️ <b>Needs attention</b>: it works, but its certificate expires soon or isn't trusted, or it's very slow.<br>Redirects are fine. With Telegram you get one message after each check, only when something changes.</p>
 <div class="row">Automatic check<input type="checkbox" data-k="links" onchange="tog(this)"></div>
+<div class="row">Check every<select data-t="links" onchange="tmSet(this)"></select></div>
 <p class="meta left" id="linkAt"></p>
 <ul id="linkList"></ul>
 <p></p>
@@ -203,8 +212,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <p class="note">Watch-only: DogC never sees your keys. It keeps an eye on your Bitcoin addresses and warns you on Telegram as soon as coins move, even before the transaction is confirmed, so you can react immediately.</p>
 <p class="lock tgOnly">🔒 Requires Telegram alerts. Set them up first.</p>
 <div class="row">Watch my addresses<input type="checkbox" data-k="btc" onchange="tog(this)"></div>
+<div class="row">Check every<select data-t="btc" onchange="tmSet(this)"></select></div>
 <p><b>Where should DogC ask?</b></p>
-<label class="opt"><input type="radio" name="src" value="0" onchange="srcUi()"><div>🏠 <b>My own node</b> (recommended)<span>Your addresses never leave your home. Works with mempool on Umbrel, Start9, RaspiBlitz, myNode… Checked very often. Use the address you open in your browser, e.g. http://umbrel.local:3006.</span></div></label>
+<label class="opt"><input type="radio" name="src" value="0" onchange="srcUi()"><div>🏠 <b>My own node</b> (recommended)<span>Your addresses never leave your home. Works with mempool on Umbrel, Start9, RaspiBlitz, myNode… Use the address you open in your browser, e.g. http://umbrel.local:3006.</span></div></label>
 <div id="nodeBox"><input id="btcUrl" placeholder="http://umbrel.local:3006"></div>
 <label class="opt"><input type="radio" name="src" value="1" onchange="srcUi()"><div>🌍 <b>Public mempool.space</b> (not recommended)<span>Works without a node, but mempool.space sees which addresses you keep checking and your home IP address: it can easily tell they're yours. (DogC checks it's really mempool.space, so nobody can fake your balance on the way.)</span></div></label>
 <div class="two"><button onclick="saveSrc()">Save</button><button class="sec" onclick="testSrc()">Test connection</button></div>
@@ -230,11 +240,18 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <label class="opt"><input type="checkbox" data-k="dns" onchange="tog(this)"><div><b>🧭 DNS Hijack Check</b><em id="cDns"></em><span>Checks that a famous internet address still leads to the right place. If not, your router may be sending you to fake websites.</span></div></label>
 <label class="opt"><input type="checkbox" data-k="night" onchange="tog(this)"><div><b>🌙 Unknown Device at Night</b><em id="cNight"></em><span>Between midnight and 6 in the morning, a device you haven't trusted that joins your Wi-Fi is a strong warning sign. DogC tells you right away (at most once a night per device). Trust your own devices in Network Devices to keep it quiet.</span></div></label>
 <p class="grp">🔍 <b>Checks</b> <span class="meta">also work without Telegram: results here and in the logs</span></p>
-<label class="opt"><input type="checkbox" data-k="lanp" onchange="tog(this)"><div><b>🚪 Risky Services on Your Devices</b><em id="cLanp"></em><span>Once a day DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="lanp" onchange="tog(this)"><div><b>🚪 Risky Services on Your Devices</b><em id="cLanp"></em><span>Regularly (once a day by default) DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too.</span></div></label>
 <label class="opt"><input type="checkbox" data-k="dhcp" onchange="tog(this)"><div><b>🎭 Fake Router Check</b><em id="cDhcp"></em><span>When a device joins your Wi-Fi, it asks "who gives me an address?" and your router answers. A fake device can answer first and pretend to be your router (rogue DHCP), to read and redirect the traffic. DogC checks who answered it, which router and which DNS it was given, and warns you if they change. It only looks, it sends nothing. If you replace your router, turn this off and on.</span></div></label>
 <div class="sub" id="dhBox" hidden><p><b>🔍 Look for fake routers now</b> <span class="meta">🧪 experimental</span></p>
 <p class="meta left">DogC asks the network "who gives me an address?", like a phone joining your Wi-Fi, and listens for a few seconds to who answers. It takes no address and changes nothing. It's still being tested: if DogC loses its Wi-Fi connection right after, don't use it again and let us know.</p>
 <button class="sec" onclick="dhProbe()">🔍 Check now</button><p id="dhRes" style="margin-top:8px"></p></div>
+<div class="sub"><p><b>⏱️ How often</b> <span class="meta">for the checks that are on</span></p>
+<div class="row">👯 Evil Twin: look around every<select data-t="evil" onchange="tmSet(this)"></select></div>
+<div class="row">🕵️ Man-in-the-middle: check every<select data-t="mitm" onchange="tmSet(this)"></select></div>
+<div class="row">🧭 DNS hijack: check every<select data-t="dns" onchange="tmSet(this)"></select></div>
+<div class="row">🚪 Risky services: check every<select data-t="lanp" onchange="tmSet(this)"></select></div>
+<p class="meta left">⏱️ Times are approximate: a check waits while another one runs. If your router ever cuts DogC off, space the checks out.</p>
+</div>
 <div class="sub" id="advBox" hidden><ul id="advInfo"></ul></div>
 </details>
 
@@ -321,6 +338,11 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <p>To install it: plug DogC into a computer with a USB cable, open <a href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">zapirio.github.io/DogC</a> in Chrome or Edge, choose the board and press <b>Install</b> (leave "Erase" off). About a minute: settings, Wi-Fi and lists stay, then DogC is back on its Wi-Fi. The same page brings back a board that doesn't start.</p>
 </details>
 </div>
+<div class="sub" id="netBox">
+<p><b>🌐 Internet check</b></p>
+<div class="row">Check every<select data-t="net" onchange="tmSet(this)"></select></div>
+<p class="meta left">DogC checks that it can reach the internet. If it can't, it tries again after 10 seconds; still nothing, and it turns on its hotspot (<b>DogC-Rescue</b>, or <b>DogC-Setup</b>, as when the Wi-Fi is missing), so you can still open this page even if your router cut DogC off. It keeps checking at the same pace and turns the hotspot off as soon as the internet is back. Off: the hotspot comes only when DogC can't join its Wi-Fi at all.</p>
+</div>
 <div class="sub">
 <p><b>🧹 Factory reset</b></p>
 <p>Erases everything on DogC (settings, lists, logs) and restarts it as new: it stops guarding until you set it up again. Telegram and the NAS are told first. With NAS Backup on, your lists and settings can be brought back after the setup.</p>
@@ -360,7 +382,7 @@ function list(el,a,empty,resolved){
 }
 // Status of a periodic check: what it is doing now, or when it last ran
 function stat(id,on,at,okText){
-  if(S.task==id)return 'checking… '+S.prog+'%';
+  if(S.task==id)return 'checking… '+(S.eta>=60?'~'+Math.ceil(S.eta/60)+' min left':S.prog+'%');
   if(!on)return 'off';
   if(!S.uplink)return 'waiting for Wi-Fi';
   return at?(okText||'✅')+' checked '+ago(at)+' ago':'starting soon…';
@@ -387,12 +409,14 @@ function render(){
   // the rescue hotspot is still on after it came back); closed, it stays closed until it changes
   let rsKey=S.rescue&&!S.uplink?'on':'';if(rsKey!=rsShut)rsShut='';
   $('rsBan').hidden=!rsKey||rsShut==rsKey;$('rsSsid').textContent=S.ssid||'';$('rsWhy').textContent=S.why?' (now: '+S.why+')':'';
-  $('wfNow').innerHTML=S.uplink?'✅ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.rescue?' · the '+esc(S.rsSsid)+' hotspot goes away in a moment':''):'⚠️ Not on <b>'+esc(S.ssid)+'</b> now'+(S.why?': '+esc(S.why):'')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':'');
+  let nnKey=S.uplink&&S.noNet?'on':'';if(nnKey!=nnShut)nnShut='';
+  $('nnBan').hidden=!nnKey||nnShut==nnKey;$('nnHs').textContent=S.rescue?'Its hotspot '+S.rsSsid+' is on, to reach this page if the router cut DogC off; it goes away when the internet is back. ':'';
+  $('wfNow').innerHTML=S.uplink?(S.noNet?'⚠️ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+', but no internet'+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':''):'✅ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.rescue?' · the '+esc(S.rsSsid)+' hotspot goes away in a moment':'')):'⚠️ Not on <b>'+esc(S.ssid)+'</b> now'+(S.why?': '+esc(S.why):'')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':'');
   $('upBan').hidden=!S.upBan;
   $('fwBan').hidden=!S.fwNew||localStorage.fwShut==S.fwNew;$('fwBanV').textContent=S.fwNew||'';
   if(ws.ban){$('wsBan').className='ban l'+ws.lv;$('wsTxt').textContent=ws.txt}
   let b=$('badge');
-  b.textContent=S.uplink?S.state+(S.prog>=0?' '+S.prog+'%':''):'Wi-Fi offline';
+  b.textContent=S.uplink?S.state+(S.eta>=60?' · ~'+Math.ceil(S.eta/60)+' min left':S.prog>=0?' '+S.prog+'%':''):'Wi-Fi offline';
   b.className='badge'+(!S.uplink?' off':S.state=='Guarding'?'':' busy');
   pctBar('ramBar','ramTxt',S.heapTotal-S.heap,S.heapTotal);
   if(S.cpu>=0){$('cpuBar').style.width=S.cpu+'%';$('cpuBar').style.background=S.cpu<60?'#22c55e':S.cpu<85?'#fbbf24':'#ef4444';$('cpuTxt').textContent=S.cpu+'% used'}
@@ -535,6 +559,26 @@ const BTAG=['','','far away, ignored','changes its address for privacy: shown on
 let bleSet=false,idSet=false;
 function bdist(r){let d=Math.pow(10,(-59-r)/22);return d<10?d.toFixed(1):Math.round(d)}
 function bars(r){let l=r>=-55?5:r>=-65?4:r>=-75?3:r>=-85?2:1,h='';for(let i=1;i<=5;i++)h+='<i style="height:'+i*20+'%"'+(i<=l?' class="on"':'')+'></i>';return '<span class="sig">'+h+'</span>'}
+// How often each check runs (core/timing.h): unit and choices per setting
+const TM={arp:['m',[5,10,15,30,60,120,240,480,1440]],ports:['h',[1,3,6,12,24,48,168]],pspd:['p',[1,2,3,5,10,15]],dspd:['p',[1,2,3,5,10,15]],
+ upnp:['m',[15,30,60,120,360,720,1440]],links:['m',[15,30,60,180,360,720,1440]],btc:['m',[10,15,30,60,120,360,1440]],
+ evil:['m',[5,10,15,30,60,120,240]],mitm:['s',[30,60,120,300,600,1800,3600]],dns:['m',[10,30,60,120,360,1440]],net:['n',[0,1,2,5,10,15,30,60]],lanp:['h',[1,6,12,24,48,168]]};
+function tmTxt(u,v){
+  if(u=='n')return v?tmTxt('m',v):'Off';
+  if(u=='p')return v+(v>1?' ports':' port')+' a minute';
+  if(u=='s')return v<60?v+' s':tmTxt('m',v/60);
+  if(u=='h')return v%24?v+' h':v==24?'1 day':v==168?'1 week':v/24+' days';
+  return v<60?v+' min':v%60?v+' min':tmTxt('h',v/60);
+}
+function tmDeep(v){let d=65475/v/1440;$('deepDays').textContent=d<1.5?'about '+Math.round(d*24)+' hours':'about '+Math.round(d)+' days'}
+async function loadTiming(){
+  try{let t=await (await api('/api/timing')).json();
+    document.querySelectorAll('select[data-t]').forEach(s=>{let k=s.dataset.t,c=TM[k],v=t[k],a=c[1].slice();if(a.indexOf(v)<0)a.push(v);
+      s.innerHTML=a.sort((x,y)=>x-y).map(x=>'<option value="'+x+'"'+(x==v?' selected':'')+'>'+tmTxt(c[0],x)+'</option>').join('')});
+    tmDeep(t.dspd);
+  }catch(e){}
+}
+async function tmSet(s){if(await post('/api/timing',{k:s.dataset.t,v:s.value})){if(s.dataset.t=='dspd')tmDeep(+s.value)}else loadTiming()}
 function fillSel(id,vals,cur,unit){if(vals.indexOf(cur)<0)vals.push(cur);$(id).innerHTML=vals.sort((a,b)=>a-b).map(v=>'<option value="'+v+'"'+(v==cur?' selected':'')+'>'+v+unit+'</option>').join('')}
 function bdate(e){return e?new Date(e*1000).toLocaleString([],{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}
 function renderBle(d){
@@ -723,12 +767,14 @@ async function saveWifi(){
 }
 let rsShut='';
 function rsClose(){rsShut='on';$('rsBan').hidden=true}
+let nnShut='';function nnClose(){nnShut='on';$('nnBan').hidden=true}
+function openSys(){let d=$('d-sys');d.open=true;$('netBox').scrollIntoView({behavior:'smooth'})}
 async function clearAlerts(){if(await post('/api/alerts/clear',{}))poll()}
 async function factoryReset(){
   if(confirm('Erase everything on DogC (settings, lists, logs) and restart it as new?\n\nIt stops guarding until you set it up again.')){await api('/api/factory-reset',{});alert('Resetting… In a minute, connect to the DogC-Setup Wi-Fi to set it up again.')}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
-poll();setInterval(poll,5000);
+poll();setInterval(poll,5000);loadTiming();
 </script>
 </body>
 </html>

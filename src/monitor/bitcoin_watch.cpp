@@ -1,4 +1,5 @@
 #include "monitor/bitcoin_watch.h"
+#include "core/timing.h"
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include "core/network_manager.h"
@@ -19,8 +20,7 @@ bool    BitcoinWatchModule::_certAlerted = false;
 // HELPERS
 // ============================================================================
 unsigned long BitcoinWatchModule::getIntervalMs() {
-    if (_failPasses >= 3) return 120000UL;   // Server unreachable: check less often until it answers
-    return (_cfg && _cfg->btcPublicApi) ? INTERVAL_CRYPTO_MS : INTERVAL_BTC_LOCAL_MS;
+    return Timing::ms(Timing::BTC);          // Chosen by the user, never more than once every 10 min
 }
 
 bool BitcoinWatchModule::needsTls() {

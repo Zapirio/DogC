@@ -10,13 +10,16 @@
 #define MAX_LAN_DEVICES       32     // Devices kept per scan (also size of alert memory and name cache)
 // Gentle: at 8 every 300 ms (27 broadcasts a second for 10 s, every 2 minutes) DogC itself
 // stopped answering for ~20 s each round, and a burst of requests for every address is what
-// routers' anti-scan protection looks for. 2 every 500 ms: 4 a second, a round takes ~1 minute.
-#define ARP_BATCH_SIZE        2      // ARP requests per step: lwIP's ARP table only holds 10 entries
-#define ARP_BATCH_WAIT_MS     500    // Time given to devices to reply before the table is read
+// routers' anti-scan protection looks for. Now one address every ARP_STEP_MS (config.h,
+// 4 a second): a round takes about a minute, and the user chooses how often it runs.
+// The round holds the probe gate (core/probe_gate.h): no other check probes meanwhile.
+#define ARP_BATCH_SIZE        1      // ARP requests per step (lwIP's ARP table only holds 10 entries)
+#define ARP_BATCH_WAIT_MS     500    // Time given to devices to reply before the last read of the table
+#define ARP_HARVEST_MS        100    // The table is read this often while asking (10 entries: never full)
 
 #define DEVICE_NAME_LEN       24     // Max device name length (incl. terminator)
 #define NAME_QUERY_PORT       53535  // Local UDP port used for name lookups
-#define NAME_DEVICES_PER_STEP 4      // Devices queried per scheduler step
+#define NAME_DEVICES_PER_STEP 1      // Devices queried per step (one every ARP_STEP_MS)
 #define NAME_WAIT_MS          800    // Time to collect replies after the last query
 #define NAME_RETRY_SCANS      10     // Devices without a name are asked again every N scans
 
@@ -76,6 +79,8 @@ private:
     static bool      _scanTruncated;
     static uint16_t  _nextHost;
     static unsigned long _batchSentMs;
+    static unsigned long _harvestMs;     // Last read of the ARP table
+    static unsigned long _nameSentMs;    // Last name question
     static IPAddress _localIp;
     static IPAddress _gatewayIp;
     static uint8_t   _myMac[6];

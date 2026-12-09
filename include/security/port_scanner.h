@@ -23,6 +23,7 @@ public:
     // Scheduler step: checks a few of the Top 60 TCP ports on the router per call.
     // Returns true when the scan is complete.
     static bool runFastScanStep();
+    static uint32_t getFastEtaSec();       // Seconds left in the running quick check (0: none)
     static uint8_t getFastProgressPercent();
     static void abortFastScan() { _fastRunning = false; }   // Used by the scheduler's time budget
 

@@ -1,4 +1,5 @@
 #include "core/scheduler.h"
+#include "core/timing.h"
 #include "core/activity_log.h"
 #include "core/mem_guard.h"
 #include "monitor/bitcoin_watch.h"
@@ -7,14 +8,17 @@ TaskScheduler Scheduler;
 
 // Maximum run time per task. Normal runs are far shorter; past this the task is
 // stopped cleanly and retried at its next turn.
-static const unsigned long BUDGET_ARP_MS   = 240000UL;  // Normal: ~1-2 min (slow on purpose, config.h)
-static const unsigned long BUDGET_PORTS_MS = 120000UL;  // Normal: ~30-40 s (slow on purpose, config.h)
+// The checks that ask the home network go one probe every PROBE_GAP_MS (core/probe_gate.h):
+// they take minutes, and the radio tasks and Bitcoin may pause them meanwhile (runStep).
+static const unsigned long BUDGET_ARP_MS   = 600000UL;  // Normal: ~1-2 min (254 addresses, 4 a second, then the names)
+// Router ports: 60 ports at the speed chosen by the user (1-15 a minute), plus 10 minutes of margin
+static unsigned long budgetPortsMs() { return 60UL * Timing::gapMs(Timing::PORT_SPEED) + 600000UL; }
 static const unsigned long BUDGET_BTC_MS   = 120000UL;  // Normal: 1-10 s
 static const unsigned long BUDGET_LINKS_MS = 300000UL;  // Normal: a few s per link
 static const unsigned long BUDGET_NET_MS   = 45000UL;   // Normal: ~3-5 s (Wi-Fi scan)
 static const unsigned long BUDGET_BLE_MS   = 30000UL;   // Normal: ~5 s (short radio bursts)
-static const unsigned long BUDGET_UPNP_MS  = 90000UL;   // Normal: a few s (one question to the router per step)
-static const unsigned long BUDGET_LANP_MS  = 180000UL;  // Normal: under a minute (one port per step, 250 ms max)
+static const unsigned long BUDGET_UPNP_MS  = 300000UL;  // Normal: under a minute (one question to the router every 4 s)
+static const unsigned long BUDGET_LANP_MS  = 1800000UL; // Normal: devices x 7 ports, one every 4 s (~10 min with 20 devices)
 
 void TaskScheduler::begin(SystemConfig* cfg) {
     _cfg = cfg;
@@ -30,10 +34,10 @@ void TaskScheduler::begin(SystemConfig* cfg) {
     // device knock on its doors at once may take it for an attack (see config.h)
     _state = SystemState::IDLE;
     unsigned long now = millis();
-    _lastArpMs    = now - (INTERVAL_ARP_SCAN_MS - FIRST_ARP_SCAN_MS);
-    _lastPortsMs  = now - (INTERVAL_PORT_SCAN_MS - FIRST_PORT_SCAN_MS);
-    _lastCryptoMs = now - (INTERVAL_CRYPTO_MS - 30000UL);
-    _lastLinksMs  = now - (INTERVAL_LINKS_MS - 50000UL);
+    _lastArpMs    = now - (Timing::ms(Timing::ARP) - FIRST_ARP_SCAN_MS);
+    _lastPortsMs  = now - (Timing::ms(Timing::PORTS) - FIRST_PORT_SCAN_MS);
+    _lastCryptoMs = now - (Timing::ms(Timing::BTC) - 30000UL);
+    _lastLinksMs  = now - (Timing::ms(Timing::LINKS) - 50000UL);
     Serial.printf("[SCHED] Started in IDLE mode (Free Heap: %lu B)\n", (unsigned long)_minHeapRecorded);
 }
 
@@ -76,21 +80,21 @@ void TaskScheduler::loop() {
 #endif
 
             // 3. Network devices (ARP)
-            if (_cfg->arpEnabled && _cbArp && uplink && due(_lastArpMs, INTERVAL_ARP_SCAN_MS, now)) {
+            if (_cfg->arpEnabled && _cbArp && uplink && due(_lastArpMs, Timing::ms(Timing::ARP), now)) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "ARP")) {
                     startTask(SystemState::TASK_ARP_SCAN, _lastArpMs);
                     return;
                 }
-                postpone(_lastArpMs, INTERVAL_ARP_SCAN_MS);
+                postpone(_lastArpMs, Timing::ms(Timing::ARP));
             }
 
             // 4. Router port vulnerability (quick check)
-            if (_cfg->portsEnabled && _cbPorts && uplink && due(_lastPortsMs, INTERVAL_PORT_SCAN_MS, now)) {
+            if (_cfg->portsEnabled && _cbPorts && uplink && due(_lastPortsMs, Timing::ms(Timing::PORTS), now)) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "PORTS")) {
                     startTask(SystemState::TASK_PORT_SCAN, _lastPortsMs);
                     return;
                 }
-                postpone(_lastPortsMs, INTERVAL_PORT_SCAN_MS);
+                postpone(_lastPortsMs, Timing::ms(Timing::PORTS));
             }
 
 #if FEATURE_BLE_RADAR
@@ -110,12 +114,12 @@ void TaskScheduler::loop() {
 
 #if FEATURE_LINK_MONITOR
             // 6. Link checking (one link per step, HTTPS needs TLS memory)
-            if (_cfg->linksEnabled && _cbLinks && uplink && due(_lastLinksMs, INTERVAL_LINKS_MS, now)) {
+            if (_cfg->linksEnabled && _cbLinks && uplink && due(_lastLinksMs, Timing::ms(Timing::LINKS), now)) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_TLS, "LINKS")) {
                     startTask(SystemState::TASK_LINK_CHECK, _lastLinksMs);
                     return;
                 }
-                postpone(_lastLinksMs, INTERVAL_LINKS_MS);
+                postpone(_lastLinksMs, Timing::ms(Timing::LINKS));
             }
 #endif
 
@@ -163,7 +167,7 @@ void TaskScheduler::loop() {
             break;
 
         case SystemState::TASK_ARP_SCAN:      runStep(_cbArp,      _abArp,      BUDGET_ARP_MS,   "ARP");   break;
-        case SystemState::TASK_PORT_SCAN:     runStep(_cbPorts,    _abPorts,    BUDGET_PORTS_MS, "PORTS"); break;
+        case SystemState::TASK_PORT_SCAN:     runStep(_cbPorts,    _abPorts,    budgetPortsMs(),  "PORTS"); break;
         case SystemState::TASK_CRYPTO_CHECK:  runStep(_cbCrypto,   _abCrypto,   BUDGET_BTC_MS,   "BTC");   break;
         case SystemState::TASK_LINK_CHECK:    runStep(_cbLinks,    _abLinks,    BUDGET_LINKS_MS, "LINKS"); break;
         case SystemState::TASK_BLE_SCAN:      runStep(_cbBle,      _abBle,      BUDGET_BLE_MS,   "BLE");   break;
@@ -196,20 +200,33 @@ void TaskScheduler::startTask(SystemState task, unsigned long& lastMs) {
 void TaskScheduler::runStep(StepTask cb, AbortFn abort, unsigned long budgetMs, const char* tag) {
     unsigned long start = millis();
 
-    // Bitcoin can't wait for a long task: pause it (one level), check, then resume it.
-    // Not during the radio tasks (Wi-Fi scan, Bluetooth radar): they are short and
-    // the shared antenna is busy.
+    // The long tasks wait for the probe gate most of the time: Bitcoin, the Bluetooth radar
+    // and the Wi-Fi checks can't wait minutes. Pause it (one level), run the other one,
+    // then resume it. Not during the radio tasks themselves (short, and the antenna is busy).
     bool radio    = _state == SystemState::TASK_ADVANCED_SCAN || _state == SystemState::TASK_BLE_SCAN;
     bool pausable = _state == SystemState::TASK_ARP_SCAN || _state == SystemState::TASK_PORT_SCAN ||
                     _state == SystemState::TASK_LINK_CHECK || _state == SystemState::TASK_UPNP_CHECK ||
                     _state == SystemState::TASK_LAN_PORTS;
-    if (pausable && _pausedState == SystemState::IDLE && bitcoinDue(start) &&
-        (BitcoinWatchModule::needsTls() ? tlsMemoryOk() : ESP.getFreeHeap() >= MIN_HEAP_FOR_SCAN)) {
-        _pausedState     = _state;
-        _pausedTaskStart = _taskStartMs;
-        _pausedAt        = start;
-        startTask(SystemState::TASK_CRYPTO_CHECK, _lastCryptoMs);
-        return;
+    if (pausable && _pausedState == SystemState::IDLE) {
+        SystemState other = SystemState::IDLE;
+        if (bitcoinDue(start) &&
+            (BitcoinWatchModule::needsTls() ? tlsMemoryOk() : ESP.getFreeHeap() >= MIN_HEAP_FOR_SCAN))
+            other = SystemState::TASK_CRYPTO_CHECK;
+#if FEATURE_BLE_RADAR
+        else if (_cbBle && _bleDue && !_bleBlocked && ESP.getFreeHeap() >= MIN_HEAP_FOR_SCAN && _bleDue())
+            other = SystemState::TASK_BLE_SCAN;
+#endif
+        else if (_cbAdvanced && _advancedDue && !_advBlocked && NetManager.isUplinkConnected() &&
+                 ESP.getFreeHeap() >= MIN_HEAP_FOR_SCAN && _advancedDue())
+            other = SystemState::TASK_ADVANCED_SCAN;
+        if (other != SystemState::IDLE) {
+            _pausedState     = _state;
+            _pausedTaskStart = _taskStartMs;
+            _pausedAt        = start;
+            if (other == SystemState::TASK_CRYPTO_CHECK) startTask(other, _lastCryptoMs);
+            else { _taskStartMs = start; _state = other; }
+            return;
+        }
     }
 
     // Deliver waiting alerts between the steps of a long task: steps release their

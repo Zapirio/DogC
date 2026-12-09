@@ -1,4 +1,6 @@
 #include "monitor/lan_watch.h"
+#include "core/timing.h"
+#include "core/probe_gate.h"
 #include <WiFi.h>
 #include "core/network_manager.h"
 #include "core/telegram_queue.h"
@@ -21,7 +23,6 @@ static const RiskyPort PORTS[LANP_PORTS] = {
     {5900, LVL_WARN,   "VNC",            "remote screen control: fine if you use it"},
     {1883, LVL_WARN,   "MQTT",           "smart-home messages without encryption: fine for a home server you set up"},
 };
-static const uint32_t LANP_EVERY_MS   = 86400000UL;   // Once a day
 static const uint32_t LANP_FIRST_MS   = 1800000UL;    // First run 30 min after start (the network scan ran by then)
 static const uint16_t LANP_TIMEOUT_MS = 250;
 static const uint8_t  LANP_SEEN_MAX   = 64;
@@ -66,11 +67,17 @@ uint8_t LanWatchModule::progress() {
     return (uint8_t)(((uint32_t)s_dev * LANP_PORTS + s_port) * 100UL / ((uint32_t)s_tN * LANP_PORTS));
 }
 
+uint32_t LanWatchModule::etaSec() {
+    if (!s_running || !s_tN || s_dev >= s_tN) return 0;
+    uint32_t left = ((uint32_t)(s_tN - s_dev) * LANP_PORTS) - s_port;
+    return left * (PROBE_GAP_MS / 1000UL);
+}
+
 bool LanWatchModule::isDue() {
     if (!_cfg || !_cfg->lanPortsEnabled || ArpScannerModule::getLastScanSec() == 0) return false;
     uint32_t now = millis();
     if (!s_ranOnce) return now >= LANP_FIRST_MS;
-    return now - s_lastRunMs >= LANP_EVERY_MS;
+    return now - s_lastRunMs >= Timing::ms(Timing::LANP);
 }
 
 void LanWatchModule::abort() {
@@ -198,6 +205,7 @@ bool LanWatchModule::runStep() {
         return false;
     }
     if (s_dev < s_tN) {                                   // One port per step: never blocks for long
+        if (!ProbeGate::take()) return false;             // One probe of the network at a time, for all of DogC
         if (tcpOpen(s_t[s_dev].ip, PORTS[s_port].port)) s_t[s_dev].mask |= 1 << s_port;
         if (++s_port >= LANP_PORTS) { s_port = 0; s_dev++; }
         return false;
@@ -218,7 +226,13 @@ struct NightEntry { uint32_t lastSec; uint16_t night; uint8_t mac[6]; };   // 12
 static NightEntry s_night[MAX_LAN_DEVICES];   // Untrusted devices: when last seen, last night reported
 static uint8_t    s_nightN = 0;
 static bool       s_seeded = false;
-static const uint32_t ABSENT_SEC = 1800;      // Away this long, then back = an arrival
+// Away this long, then back = an arrival: at least 1 h, and at least 2 network scans
+// (their interval is chosen by the user), so a device is never "new" just because it was
+// seen one scan later.
+static uint32_t absentSec() {
+    uint32_t two = 2 * (Timing::ms(Timing::ARP) / 1000UL) + 300;
+    return two > 3600 ? two : 3600;
+}
 static const uint8_t  NIGHT_FROM = 0, NIGHT_TO = 6;
 
 bool LanWatchModule::nightNow() {
@@ -245,7 +259,7 @@ void LanWatchModule::onScan(const uint8_t* const* newMacs, uint8_t newCount) {
         if (d.trusted) continue;
         NightEntry* e = nullptr;
         for (uint8_t j = 0; j < s_nightN && !e; j++) if (!memcmp(s_night[j].mac, d.mac, 6)) e = &s_night[j];
-        bool arrived = !e || now - e->lastSec >= ABSENT_SEC;
+        bool arrived = !e || now - e->lastSec >= absentSec();
         if (!e) {
             if (s_nightN < MAX_LAN_DEVICES) e = &s_night[s_nightN++];
             else {                                    // Full: forget the one not seen for the longest time

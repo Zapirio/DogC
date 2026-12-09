@@ -71,6 +71,8 @@ static const PortableSetting PORTABLE[] = {
     {"mod_radar", 'b'}, {"repeater", 'b'}, {"mod_deep", 'b'}, {"mod_trap", 'b'}, {"mod_canary", 'b'},
     {"mod_checkin", 'b'}, {"mod_health", 'b'}, {"mod_evil", 'b'}, {"mod_mitm", 'b'}, {"mod_dns", 'b'}, {"mod_upnp", 'b'}, {"mod_lanp", 'b'}, {"mod_night", 'b'}, {"mod_dhcp", 'b'},
     {"btc_public", 'b'}, {"ble_every", 'u'}, {"ble_near", 'u'}, {"ble_far", 'u'}, {"tz_min", 'u'},
+    {"t_arp", 'u'}, {"t_ports", 'u'}, {"t_pspd", 'u'}, {"t_dspd", 'u'}, {"t_upnp", 'u'}, {"t_lanp", 'u'},
+    {"t_links", 'u'}, {"t_btc", 'u'}, {"t_evil", 'u'}, {"t_mitm", 'u'}, {"t_dns", 'u'}, {"t_net", 'u'},
 };
 
 String StorageManager::exportSettings() {

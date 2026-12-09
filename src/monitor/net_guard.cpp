@@ -1,4 +1,5 @@
 #include "monitor/net_guard.h"
+#include "core/timing.h"
 #include "core/lwip_lock.h"
 #include "core/network_manager.h"
 #include "core/telegram_queue.h"
@@ -91,7 +92,7 @@ void NetGuardModule::resetEvilBaseline() {
     _rogueCount = 0;
     _rogueSig   = "";
     Storage.saveString("evil_known", "");
-    _lastEvilMs = millis() - INTERVAL_EVILTWIN_MS;   // Learn right away
+    _lastEvilMs = millis() - Timing::ms(Timing::EVIL);   // Learn right away
 }
 
 void NetGuardModule::abort() {
@@ -101,9 +102,9 @@ void NetGuardModule::abort() {
 
 bool NetGuardModule::isDue() {
     if (!_cfg) return false;
-    if (_cfg->evilTwinEnabled && due(_lastEvilMs, INTERVAL_EVILTWIN_MS)) return true;
-    if (_cfg->mitmEnabled     && due(_lastMitmMs, INTERVAL_MITM_MS))     return true;
-    if (_cfg->dnsCheckEnabled && due(_lastDnsMs, INTERVAL_DNS_MS))       return true;
+    if (_cfg->evilTwinEnabled && due(_lastEvilMs, Timing::ms(Timing::EVIL))) return true;
+    if (_cfg->mitmEnabled     && due(_lastMitmMs, Timing::ms(Timing::MITM)))     return true;
+    if (_cfg->dnsCheckEnabled && due(_lastDnsMs, Timing::ms(Timing::DNS)))       return true;
     return false;
 }
 
@@ -118,9 +119,9 @@ bool NetGuardModule::runStep() {
     }
 
     if (_phase == PH_IDLE) {
-        _doEvil = _cfg->evilTwinEnabled && due(_lastEvilMs, INTERVAL_EVILTWIN_MS);
-        _doMitm = _cfg->mitmEnabled     && due(_lastMitmMs, INTERVAL_MITM_MS);
-        _doDns  = _cfg->dnsCheckEnabled && due(_lastDnsMs, INTERVAL_DNS_MS);
+        _doEvil = _cfg->evilTwinEnabled && due(_lastEvilMs, Timing::ms(Timing::EVIL));
+        _doMitm = _cfg->mitmEnabled     && due(_lastMitmMs, Timing::ms(Timing::MITM));
+        _doDns  = _cfg->dnsCheckEnabled && due(_lastDnsMs, Timing::ms(Timing::DNS));
         if (_doEvil) { startEvilScan(); _evilStartMs = millis(); _phase = PH_EVIL_WAIT; return false; }
         if (_doMitm) { _phase = PH_MITM; return false; }
         if (_doDns)  { _phase = PH_DNS;  return false; }

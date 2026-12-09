@@ -1,4 +1,6 @@
 #include "security/port_scanner.h"
+#include "core/timing.h"
+#include "core/probe_gate.h"
 #include "security/arp_scanner.h"
 
 // Top 60 most common TCP ports (PROGMEM = kept in flash)
@@ -130,8 +132,9 @@ const char* PortScannerModule::getVerdictText() {
 // Checks FAST_PORTS_PER_STEP ports per scheduler step so the web server stays responsive.
 // ============================================================================
 #define FAST_PORTS_PER_STEP  1
-#define FAST_PORT_GAP_MS     500     // One port every half second: 60 ports in ~30 s, not in 2 s
-                                     // (a burst of knocks is what routers block as a port scan)
+// The speed (ports per minute) is chosen by the user, 5 by default: 60 ports in ~12 min.
+// A burst of knocks is what routers block as a port scan; and each knock goes through the gate.
+#define FAST_PORT_GAP_MS     Timing::gapMs(Timing::PORT_SPEED)
 static uint32_t s_fastNextMs = 0;
 
 bool PortScannerModule::runFastScanStep() {
@@ -155,6 +158,7 @@ bool PortScannerModule::runFastScanStep() {
     }
 
     if ((int32_t)(millis() - s_fastNextMs) < 0) return false;
+    if (!ProbeGate::take()) return false;   // One probe of the network at a time, for all of DogC
     s_fastNextMs = millis() + FAST_PORT_GAP_MS;
     for (uint8_t n = 0; n < FAST_PORTS_PER_STEP && _fastIndex < TOP_PORTS_COUNT; n++, _fastIndex++) {
         uint16_t port = pgm_read_word(&TOP_60_PORTS[_fastIndex]);
@@ -167,6 +171,11 @@ bool PortScannerModule::runFastScanStep() {
 
     finishFastScan();
     return true;
+}
+
+uint32_t PortScannerModule::getFastEtaSec() {
+    if (!_fastRunning || _fastIndex >= TOP_PORTS_COUNT) return 0;
+    return (uint32_t)(TOP_PORTS_COUNT - _fastIndex) * FAST_PORT_GAP_MS / 1000UL;
 }
 
 uint8_t PortScannerModule::getFastProgressPercent() {
@@ -277,9 +286,9 @@ void PortScannerModule::sendFirstReport() {
 
 // ============================================================================
 // 2. DEEP PORT SCANNER (ALL 65,535 PORTS, SLOW AND STEADY)
-// One port per DEEP_SCAN_STEP_MS, only while the scheduler is idle. The 60 ports
+// One port at a time at the speed chosen by the user, only while the scheduler is idle. The 60 ports
 // of the quick check are skipped. Progress and findings are saved in NVS, so a
-// reboot resumes where it stopped. A full cycle takes about 18 hours.
+// reboot resumes where it stopped. At 5 ports a minute a full cycle takes about 9 days.
 // ============================================================================
 #define DEEP_MAX_FOUND (sizeof(_deepFound) / sizeof(_deepFound[0]))
 
@@ -333,8 +342,9 @@ uint8_t PortScannerModule::getDeepProgressPercent() {
 void PortScannerModule::stepIdleScan() {
     if (!_deepEnabled || !NetManager.isUplinkConnected()) return;
     if ((long)(millis() - _deepNextMs) < 0) return;
-    _deepNextMs = millis() + DEEP_SCAN_STEP_MS;
     if (ESP.getFreeHeap() < MIN_HEAP_FOR_SCAN) return;
+    if (!ProbeGate::take()) return;           // One probe of the network at a time, for all of DogC
+    _deepNextMs = millis() + Timing::gapMs(Timing::DEEP_SPEED);
 
     while (_deepPort <= 65535 && isTopPort((uint16_t)_deepPort)) _deepPort++;
     if (_deepPort > 65535) {

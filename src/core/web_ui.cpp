@@ -16,6 +16,7 @@
 #include "monitor/dhcp_watch.h"
 #include "core/mem_guard.h"
 #include "monitor/ble_radar.h"
+#include "core/timing.h"
 #include "core/cpu_load.h"
 #include "core/nas_link.h"
 #include "core/fw_update.h"
@@ -140,6 +141,17 @@ void WebUIManager::begin(SystemConfig* cfg) {
     const char* headerkeys[] = {"Cookie"};
     _server.collectHeaders(headerkeys, 1);
 
+    // The browser's icons (web/*.png, in web_pages.h): no login, the login page shows them too; kept a week
+    _server.on("/favicon.ico", HTTP_GET, [this]() {
+        _server.sendHeader("Cache-Control", "max-age=604800");
+        _server.send_P(200, "image/x-icon", (PGM_P)ICON_FAVICON, ICON_FAVICON_LEN);
+    });
+    for (const char* p : {"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"})   // iPhone home screen
+        _server.on(p, HTTP_GET, [this]() {
+            _server.sendHeader("Cache-Control", "max-age=604800");
+            _server.send_P(200, "image/png", (PGM_P)ICON_APPLE, ICON_APPLE_LEN);
+        });
+
     // Login & home
     _server.on("/",          HTTP_GET,  [this]() { handleRoot(); });
     _server.on("/api/login", HTTP_POST, [this]() { handleLogin(); });
@@ -194,6 +206,12 @@ void WebUIManager::begin(SystemConfig* cfg) {
     _server.on("/api/ble/untrust",   HTTP_POST, [this]() { handleBleUntrust(); });
     _server.on("/api/ble/forget",    HTTP_POST, [this]() { handleBleForget(); });
     _server.on("/api/ble/settings",  HTTP_POST, [this]() { handleBleSettings(); });
+    _server.on("/api/timing",        HTTP_GET,  [this]() {
+        if (!requireAuth()) return;
+        _server.sendHeader("Cache-Control", "no-store");
+        _server.send(200, "application/json", Timing::json());
+    });
+    _server.on("/api/timing",        HTTP_POST, [this]() { handleTiming(); });
     _server.on("/api/identity",      HTTP_POST, [this]() { handleIdentity(); });
     _server.on("/api/fw/state",      HTTP_GET,  [this]() {
         if (!requireAuth()) return;
@@ -570,6 +588,7 @@ void WebUIManager::handleApiStatus() {
     json += F(",\"ssid\":\""); jsonAppendEscaped(json, NetManager.targetSsid()); json += '"';
     json += F(",\"fwNew\":\""); jsonAppendEscaped(json, FwUpdate::newVersion()); json += '"';
     json += F(",\"rescue\":"); json += NetManager.rescueActive() ? "true" : "false";
+    json += F(",\"noNet\":"); json += NetManager.noInternet() ? "true" : "false";
     json += F(",\"rsSsid\":\""); jsonAppendEscaped(json, NetManager.rescueSsid()); json += '"';
     json += F(",\"why\":\""); jsonAppendEscaped(json, NetManager.isUplinkConnected() ? String("") : NetManager.whyNot()); json += '"';
     // Scheduler health (shown in System)
@@ -606,6 +625,7 @@ void WebUIManager::handleApiStatus() {
     // Task currently running (scans run in steps, so the dashboard can show live progress)
     json += F(",\"task\":\"");
     int prog = -1;
+    uint32_t eta = 0;   // Slow checks (paced on purpose): seconds left, shown instead of a crawling %
     switch (Scheduler.getState()) {
         case SystemState::TASK_ARP_SCAN:
             json += "arp";
@@ -614,6 +634,7 @@ void WebUIManager::handleApiStatus() {
         case SystemState::TASK_PORT_SCAN:
             json += "ports";
             prog = PortScannerModule::getFastProgressPercent();
+            eta  = PortScannerModule::getFastEtaSec();
             break;
         case SystemState::TASK_LINK_CHECK:
             json += "links";
@@ -633,12 +654,15 @@ void WebUIManager::handleApiStatus() {
         case SystemState::TASK_LAN_PORTS:
             json += "lanp";
             prog = LanWatchModule::progress();
+            eta  = LanWatchModule::etaSec();
             break;
         default:
             break;
     }
     json += F("\",\"prog\":");
     json += prog;
+    json += F(",\"eta\":");
+    json += eta;
 
     // Flash storage usage (cached, refreshed every 30 s)
     if (_fsCheckedMs == 0 || millis() - _fsCheckedMs > 30000UL) {
@@ -1298,6 +1322,18 @@ void WebUIManager::handleBleSettings() {
         return;
     }
     ActivityLog.add("BLE", true, "Radar settings saved");
+    _server.send(200, "text/plain", "OK");
+}
+
+// How often a check runs (or how fast the router ports are knocked on): one value at a time
+void WebUIManager::handleTiming() {
+    if (!requireAuth()) return;
+    String k = _server.arg("k");
+    if (!Timing::set(k, _server.arg("v").toInt())) {
+        _server.send(400, "text/plain", "Value not allowed.");
+        return;
+    }
+    ActivityLog.add("SYS", true, "Timing saved: " + k + " = " + _server.arg("v"));
     _server.send(200, "text/plain", "OK");
 }
 

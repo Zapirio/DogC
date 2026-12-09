@@ -104,8 +104,8 @@ static void sc_ports() {
     dev(30, true, {3389});                          // A PC with remote desktop
     dev(40, false);
     scanAll();
-    g_now = 700000;
-    CHECK(LanWatchModule::isDue(), "due 10 min after start");
+    g_now = 1900000;
+    CHECK(LanWatchModule::isDue(), "due 30 min after start");
     CHECK(runCheck(), "the check ends");
     bool router = false;
     for (auto& k : g_knocks) if (k.first == (uint32_t)g_gw) router = true;
