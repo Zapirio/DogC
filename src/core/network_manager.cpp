@@ -1,5 +1,7 @@
 #include "core/network_manager.h"
 #include "core/timing.h"
+#include "core/probe_gate.h"
+#include "core/telegram_queue.h"
 #include "core/activity_log.h"
 #include "core/nas_link.h"
 #include <mdns.h>
@@ -196,7 +198,7 @@ void DogNetworkManager::loop() {
             // network they joined) keeps it at most 3 minutes, to see that it worked
             // With the internet check on, the check decides (the Wi-Fi alone may be cut off)
             if (Timing::get(Timing::NET)) checkInternet(now);
-            else if (_netDown) { _netDown = false; _netFails = 0; }   // Check turned off
+            else if (_netDown || _gwDown) { _netDown = _gwDown = false; _netFails = 0; }   // Check turned off
             else if (_rescue && now - _upSince >= RESCUE_OFF_MS &&
                 (WiFi.softAPgetStationNum() == 0 || now - _upSince >= 180000UL)) stopRescue();
         } else {
@@ -257,12 +259,16 @@ void DogNetworkManager::loop() {
 }
 
 // ============================================================================
-// INTERNET CHECK (rescue hotspot)
+// INTERNET AND ROUTER CHECK (rescue hotspot)
 // Every few minutes (System, 5 by default) DogC tries to open a connection to two big
-// public servers (Cloudflare and Google DNS, port 443/53): one answer is enough. No answer
-// from either: again after 10 s; still none = no internet, the hotspot comes on. The checks
-// go on at the same pace; the first one that works turns the hotspot off (a phone still
-// on it keeps it at most 3 more minutes, to see that it worked).
+// public servers (Cloudflare and Google DNS, port 443/53): one answer is enough. With the
+// internet there, it also knocks on the router (its web page, or its DNS): a router can
+// cut a device off the home network and still let it reach the internet (seen on an Arris),
+// then the dashboard can't be opened. The router is only asked when it answered DogC at
+// least once on this network: some routers never answer, that's not a block.
+// No answer: again after 10 s; still none = the hotspot comes on (and for the router, a
+// Telegram alert: it still works). The checks go on at the same pace; the first one that
+// works turns the hotspot off (a phone still on it keeps it at most 3 more minutes).
 // ============================================================================
 bool DogNetworkManager::internetOk() {
     static const uint8_t HOSTS[][4] = {{1, 1, 1, 1}, {8, 8, 8, 8}};
@@ -276,16 +282,42 @@ bool DogNetworkManager::internetOk() {
     return false;
 }
 
+// true: the router answered, or it isn't known to answer (nothing to say)
+bool DogNetworkManager::routerOk() {
+    IPAddress gw = WiFi.gatewayIP();
+    if ((uint32_t)gw == 0) return true;
+    static const uint16_t PORTS[] = {80, 443, 53};
+    bool ok = false;
+    for (uint8_t i = 0; i < 3 && !ok; i++) {
+        WiFiClient c;
+        ok = c.connect(gw, PORTS[i], 1500);
+        c.stop();
+    }
+    ProbeGate::touch();                                   // The other checks keep their distance
+    if (ok) {
+        if (Storage.loadUInt("gw_seen", 0) != (uint32_t)gw) Storage.saveUInt("gw_seen", (uint32_t)gw);
+        return true;
+    }
+    return Storage.loadUInt("gw_seen", 0) != (uint32_t)gw;   // Never answered here: not a block
+}
+
 void DogNetworkManager::checkInternet(unsigned long now) {
     uint32_t every = Timing::ms(Timing::NET);
     if (now - _upSince < 20000UL) return;                 // Just joined: let the address settle
     if (!_netNextAt) _netNextAt = (_rescue ? now : now + every) | 1;   // Hotspot on: check at once
     if ((int32_t)(now - _netNextAt) < 0) return;
 
-    if (internetOk()) {
-        if (_netFails >= 2 || _netDown) Serial.println(F("[NET] Internet check: back"));
+    bool net = internetOk();
+    bool gw  = net ? routerOk() : true;                   // No internet: that's the problem to show
+    if (net && gw) {
+        if (_netFails >= 2) Serial.println(F("[NET] Internet/router check: all fine again"));
+        if (_gwDown) {
+            ActivityLog.alert("WIFI", "The router answers DogC again", LVL_OK);
+            TelegramQueue.enqueue("✅ *Your router answers DogC again*\n\nDogC is back on your home network.", LVL_OK);
+        }
         _netFails = 0;
         _netDown = false;
+        _gwDown = false;
         _netNextAt = (now + every) | 1;
         if (_rescue) {
             if (!_netOkSince) _netOkSince = now | 1;
@@ -297,16 +329,27 @@ void DogNetworkManager::checkInternet(unsigned long now) {
     }
     _netOkSince = 0;
     if (++_netFails < 2) {                                // Once could be a hiccup: again in 10 s
-        Serial.println(F("[NET] Internet check: no answer, again in 10 s"));
+        Serial.println(net ? F("[NET] Router check: no answer, again in 10 s") : F("[NET] Internet check: no answer, again in 10 s"));
         _netNextAt = (now + 10000UL) | 1;
         return;
     }
     _netNextAt = (now + every) | 1;
-    if (_netFails == 2) Serial.println(F("[NET] Internet check: no internet"));
+    if (_netFails == 2) Serial.println(net ? F("[NET] Router check: the router doesn't answer DogC") : F("[NET] Internet check: no internet"));
     if (_netFails < 255) _netFails++;
-    if (!_netDown) {
+    if (!net && !_netDown) {
         _netDown = true;
         ActivityLog.add("WIFI", false, "No internet on " + _targetSsid + (_rescue ? "" : ": hotspot on"));
+    }
+    if (net) _netDown = false;
+    if (!gw && !_gwDown) {
+        _gwDown = true;
+        ActivityLog.alert("WIFI", "The router doesn't answer DogC: cut off the home network?", LVL_WARN);
+        TelegramQueue.enqueue("⚠️ *Your router doesn't answer DogC*\n\n"
+            "DogC still reaches the internet, but not your router: the router may have cut it off "
+            "the home network (some do with devices they think are scanning), and the dashboard can't "
+            "be opened from home.\n\nLook in the router's page for blocked devices or access control, "
+            "or restart the router. Meanwhile DogC's hotspot *" + (_wifiOk && _targetPass.length() >= 8 ? String(RESCUE_HOME_SSID) : String(FACTORY_AP_SSID)) +
+            "* is on: join it to open the dashboard.", LVL_WARN);
     }
     if (!_rescue) startRescue();
     _rescueForNet = true;
@@ -324,7 +367,7 @@ void DogNetworkManager::leaveForRestart() {
 void DogNetworkManager::startRescue() {
     if (!_cfg) return;
     bool online = WiFi.status() == WL_CONNECTED;   // On the Wi-Fi, but no internet (checkInternet)
-    if (online) Serial.println(F("[NET] No internet: rescue hotspot on"));
+    if (online) Serial.println(F("[NET] No internet or no router: rescue hotspot on"));
     else Serial.printf("[NET] No Wi-Fi '%s' for %lu s: rescue hotspot on\n", _targetSsid.c_str(), RESCUE_AFTER_MS / 1000);
     WiFi.mode(WIFI_AP_STA);
     _rescueHome = _wifiOk && _targetPass.length() >= 8;
@@ -338,13 +381,13 @@ void DogNetworkManager::startRescue() {
 }
 
 void DogNetworkManager::stopRescue() {
-    Serial.println(_rescueForNet ? F("[NET] Internet back: rescue hotspot off") : F("[NET] Wi-Fi back: rescue hotspot off"));
+    Serial.println(_rescueForNet ? F("[NET] Connection back: rescue hotspot off") : F("[NET] Wi-Fi back: rescue hotspot off"));
     _dnsServer.stop();
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     _captiveActive = false;
     _rescue = false;
-    ActivityLog.add("WIFI", true, (_rescueForNet ? String("Internet back") : "Wi-Fi " + _targetSsid + " back") + ", hotspot " + _rescueSsid + " off");
+    ActivityLog.add("WIFI", true, (_rescueForNet ? String("Connection back") : "Wi-Fi " + _targetSsid + " back") + ", hotspot " + _rescueSsid + " off");
     _rescueForNet = false;
 }
 

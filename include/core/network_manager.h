@@ -36,6 +36,7 @@ public:
     // internet twice in a row (10 s apart) = the hotspot comes on too, and goes away once
     // a check finds the internet again. Catches a router that keeps DogC connected but cut off.
     bool   noInternet() const { return _netDown; }
+    bool   routerCutOff() const { return _gwDown; }   // Internet yes, router no: cut off the home network?
     bool   fromHotspot(IPAddress ip) const;
     String targetSsid() const { return _targetSsid; }
     String whyNot() const;            // Why the Wi-Fi refused DogC, in plain words ("" = no idea yet)
@@ -69,12 +70,14 @@ private:
     unsigned long _downSince = 0;     // Home Wi-Fi missing since (0 = connected)
     unsigned long _upSince = 0;       // Connected since (0 = not connected)
     bool _rescueForNet = false;       // The hotspot is on because of the internet (for the log)
-    bool _netDown = false;            // The last internet checks failed (hotspot on for that)
+    bool _netDown = false;
+    bool _gwDown = false;             // Internet works but the router doesn't answer DogC            // The last internet checks failed (hotspot on for that)
     uint8_t _netFails = 0;            // Failed checks in a row
     unsigned long _netNextAt = 0;     // Next internet check (0 = not planned yet)
     unsigned long _netOkSince = 0;    // Internet back since (hotspot still on for a phone)
     void checkInternet(unsigned long now);
     static bool internetOk();
+    static bool routerOk();
     void startRescue();
     void stopRescue();
 

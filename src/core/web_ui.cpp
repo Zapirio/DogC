@@ -589,6 +589,7 @@ void WebUIManager::handleApiStatus() {
     json += F(",\"fwNew\":\""); jsonAppendEscaped(json, FwUpdate::newVersion()); json += '"';
     json += F(",\"rescue\":"); json += NetManager.rescueActive() ? "true" : "false";
     json += F(",\"noNet\":"); json += NetManager.noInternet() ? "true" : "false";
+    json += F(",\"gwOff\":"); json += NetManager.routerCutOff() ? "true" : "false";
     json += F(",\"rsSsid\":\""); jsonAppendEscaped(json, NetManager.rescueSsid()); json += '"';
     json += F(",\"why\":\""); jsonAppendEscaped(json, NetManager.isUplinkConnected() ? String("") : NetManager.whyNot()); json += '"';
     // Scheduler health (shown in System)

@@ -22,10 +22,12 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
   that password, otherwise `DogC-Setup` with `Fido123456` (as at the first setup).
   Join it, log in and change the Wi-Fi there, no reset needed. The hotspot goes away
   once the Wi-Fi works again.
-- **Internet check:** every 5 minutes (choose how often, or turn it off, in
-  *System › Internet check*) DogC checks it can reach the internet. No answer, and
-  again none 10 seconds later: the same hotspot comes on, so you can still reach the
-  dashboard; it goes away as soon as a check finds the internet again.
+- **Internet & router check:** every 5 minutes (choose how often, or turn it off, in
+  *System › Internet & router check*) DogC checks it can reach the internet, and its
+  router: a router can cut a device off the home network while still letting it reach
+  the internet (then you also get a Telegram alert). No answer, and again none 10
+  seconds later: the same hotspot comes on, so you can still reach the dashboard; it
+  goes away as soon as everything answers again.
 - **Light by design:** one task at a time, short steps, low RAM. Nothing to install
   on your router or your phone.
 - **Optional companion, compatible with QuasiPC** (the micro NAS running QuasiOS): it keeps the history and the backups,

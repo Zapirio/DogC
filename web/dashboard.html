@@ -84,7 +84,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Vulnerability. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
 <div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it with the USB cable: see <a href="#" onclick="openFw();return false">System › Update</a>. About a minute, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
 <div class="ban" id="rsBan" hidden><p><b>📶 DogC can't reach its Wi-Fi</b><span>It tries <b id="rsSsid"></b> again by itself<span id="rsWhy"></span>. If that Wi-Fi changed (new name or password, another router), choose the right one in <a href="#" onclick="openWifi();return false">System › Wi-Fi</a>.</span></p><button title="Close" aria-label="Close" onclick="rsClose()">✕</button></div>
-<div class="ban" id="nnBan" hidden><p><b>🌐 DogC has no internet</b><span>It is on its Wi-Fi, but can't reach the internet: Telegram alerts wait and arrive later. <span id="nnHs"></span>It checks again by itself every few minutes (<a href="#" onclick="openSys();return false">System › Internet check</a>). Look at your router or your internet line.</span></p><button title="Close" aria-label="Close" onclick="nnClose()">✕</button></div>
+<div class="ban" id="nnBan" hidden><p><b id="nnT">🌐 DogC has no internet</b><span><span id="nnTxt">It is on its Wi-Fi, but can't reach the internet: Telegram alerts wait and arrive later.</span> <span id="nnHs"></span>It checks again by itself every few minutes (<a href="#" onclick="openSys();return false">System › Internet &amp; router check</a>). <span id="nnDo">Look at your router or your internet line.</span></span></p><button title="Close" aria-label="Close" onclick="nnClose()">✕</button></div>
 <div class="ban" id="wsBan" hidden><p><b>📶 Your Wi-Fi security</b><span id="wsTxt"></span></p><button title="Close" aria-label="Close" onclick="wsClose()">✕</button></div>
 <div class="res">
   <span>CPU</span><div class="bar"><i id="cpuBar"></i></div><b id="cpuTxt">-</b>
@@ -339,9 +339,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </details>
 </div>
 <div class="sub" id="netBox">
-<p><b>🌐 Internet check</b></p>
+<p><b>🌐 Internet &amp; router check</b></p>
 <div class="row">Check every<select data-t="net" onchange="tmSet(this)"></select></div>
-<p class="meta left">DogC checks that it can reach the internet. If it can't, it tries again after 10 seconds; still nothing, and it turns on its hotspot (<b>DogC-Rescue</b>, or <b>DogC-Setup</b>, as when the Wi-Fi is missing), so you can still open this page even if your router cut DogC off. It keeps checking at the same pace and turns the hotspot off as soon as the internet is back. Off: the hotspot comes only when DogC can't join its Wi-Fi at all.</p>
+<p class="meta left">DogC checks that it can reach the internet, and its router too: a router can cut a device off the home network and still let it reach the internet, and then this page doesn't open from home (you also get a Telegram alert). If either doesn't answer, DogC tries again after 10 seconds; still nothing, and it turns on its hotspot (<b>DogC-Rescue</b>, or <b>DogC-Setup</b>, as when the Wi-Fi is missing), so you can still open this page even if your router cut DogC off. It keeps checking at the same pace and turns the hotspot off as soon as everything answers again. The router is checked only if it answered DogC at least once: some routers never do. Off: the hotspot comes only when DogC can't join its Wi-Fi at all.</p>
 </div>
 <div class="sub">
 <p><b>🧹 Factory reset</b></p>
@@ -409,9 +409,12 @@ function render(){
   // the rescue hotspot is still on after it came back); closed, it stays closed until it changes
   let rsKey=S.rescue&&!S.uplink?'on':'';if(rsKey!=rsShut)rsShut='';
   $('rsBan').hidden=!rsKey||rsShut==rsKey;$('rsSsid').textContent=S.ssid||'';$('rsWhy').textContent=S.why?' (now: '+S.why+')':'';
-  let nnKey=S.uplink&&S.noNet?'on':'';if(nnKey!=nnShut)nnShut='';
+  let nnKey=S.uplink&&(S.noNet||S.gwOff)?(S.noNet?'net':'gw'):'';if(nnKey!=nnShut)nnShut='';
+  $('nnT').textContent=S.noNet?'🌐 DogC has no internet':'🚧 Your router doesn\'t answer DogC';
+  $('nnTxt').textContent=S.noNet?'It is on its Wi-Fi, but can\'t reach the internet: Telegram alerts wait and arrive later.':'DogC reaches the internet, but not your router: the router may have cut it off the home network (some do with devices they think are scanning).';
+  $('nnDo').textContent=S.noNet?'Look at your router or your internet line.':'Look in the router\'s page for blocked devices or access control, or restart the router. If it happens again, space out the checks.';
   $('nnBan').hidden=!nnKey||nnShut==nnKey;$('nnHs').textContent=S.rescue?'Its hotspot '+S.rsSsid+' is on, to reach this page if the router cut DogC off; it goes away when the internet is back. ':'';
-  $('wfNow').innerHTML=S.uplink?(S.noNet?'⚠️ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+', but no internet'+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':''):'✅ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.rescue?' · the '+esc(S.rsSsid)+' hotspot goes away in a moment':'')):'⚠️ Not on <b>'+esc(S.ssid)+'</b> now'+(S.why?': '+esc(S.why):'')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':'');
+  $('wfNow').innerHTML=S.uplink?(S.noNet||S.gwOff?'⚠️ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.noNet?', but no internet':', but the router doesn\'t answer DogC')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':''):'✅ On <b>'+esc(S.ssid)+'</b>, address '+esc(S.ip)+(S.rescue?' · the '+esc(S.rsSsid)+' hotspot goes away in a moment':'')):'⚠️ Not on <b>'+esc(S.ssid)+'</b> now'+(S.why?': '+esc(S.why):'')+(S.rescue?' · '+esc(S.rsSsid)+' hotspot on':'');
   $('upBan').hidden=!S.upBan;
   $('fwBan').hidden=!S.fwNew||localStorage.fwShut==S.fwNew;$('fwBanV').textContent=S.fwNew||'';
   if(ws.ban){$('wsBan').className='ban l'+ws.lv;$('wsTxt').textContent=ws.txt}
@@ -767,7 +770,7 @@ async function saveWifi(){
 }
 let rsShut='';
 function rsClose(){rsShut='on';$('rsBan').hidden=true}
-let nnShut='';function nnClose(){nnShut='on';$('nnBan').hidden=true}
+let nnShut='';function nnClose(){nnShut=S.noNet?'net':'gw';$('nnBan').hidden=true}
 function openSys(){let d=$('d-sys');d.open=true;$('netBox').scrollIntoView({behavior:'smooth'})}
 async function clearAlerts(){if(await post('/api/alerts/clear',{}))poll()}
 async function factoryReset(){
