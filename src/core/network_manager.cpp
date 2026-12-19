@@ -48,6 +48,9 @@ void DogNetworkManager::begin(const SystemConfig& cfg) {
     });
     WiFi.persistent(false);
     WiFi.setSleep(false);
+    // The name the router shows for DogC (DHCP): read by the Wi-Fi library only when the
+    // Wi-Fi is switched on, so before WiFi.mode() (after it, the router saw "esp32c3-8EB4C8")
+    WiFi.setHostname(dhcpNameFor(cfg.dogName).c_str());
 
     if (!cfg.isConfigured) {
         // Primo avvio: AP temporaneo puro con Captive Portal
@@ -63,7 +66,6 @@ void DogNetworkManager::begin(const SystemConfig& cfg) {
         _captiveActive = false;
 
         _mdnsName = hostNameFor(cfg.dogName);
-        WiFi.setHostname(_mdnsName.c_str());   // Also the name the router shows for DogC
 
         if (cfg.wifiSsid.length() > 0) {
             _targetSsid = cfg.wifiSsid;
@@ -127,6 +129,19 @@ String DogNetworkManager::hostNameFor(const String& dogName) {
     return h.length() ? h : String(MDNS_HOSTNAME);
 }
 
+// The name for the router's device list: the dog's name as written ("DogC", "Fido-2"),
+// only letters, digits and dashes (what DHCP names allow)
+String DogNetworkManager::dhcpNameFor(const String& dogName) {
+    String h;
+    for (unsigned int i = 0; i < dogName.length() && h.length() < 32; i++) {
+        char c = dogName[i];
+        if (isalnum((unsigned char)c)) h += c;
+        else if (h.length() && h[h.length() - 1] != '-') h += '-';
+    }
+    while (h.length() && h[h.length() - 1] == '-') h.remove(h.length() - 1);
+    return h.length() ? h : String("DogC");
+}
+
 void DogNetworkManager::setupMDNS() {
     if (MDNS.begin(_mdnsName.c_str())) {
         MDNS.addService("http", "tcp", 80);
@@ -140,10 +155,12 @@ void DogNetworkManager::setupMDNS() {
 
 void DogNetworkManager::applyName(const String& dogName) {
     String h = hostNameFor(dogName);
+    String dn = dhcpNameFor(dogName);
+    WiFi.setHostname(dn.c_str());
+    WiFi.STA.setHostname(dn.c_str());         // The router sees it when DogC renews its address
     if (h == _mdnsName) return;
     if (_aliasIp && h == MDNS_HOSTNAME) { mdns_delegate_hostname_remove(MDNS_HOSTNAME); _aliasIp = 0; }
     _mdnsName = h;
-    WiFi.setHostname(h.c_str());              // The router sees it at the next reconnection
     if (mdns_hostname_set(h.c_str()) == ESP_OK) Serial.printf("[NET] Dashboard now at http://%s.local\n", h.c_str());
     refreshAlias();
 }

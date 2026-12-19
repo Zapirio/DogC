@@ -254,8 +254,8 @@ void PortScannerModule::sendFirstReport() {
     AlertLevel verdict = getVerdictLevel();
     String msg = String(levelIcon(verdict)) + " *First check complete*\n\n";
     msg += "🔌 *Router ports:* ";
-    msg += getVerdictText();
-    msg += "\n";
+    if (_lastScanSec) { msg += getVerdictText(); msg += "\n"; }
+    else msg += "not checked yet: press Check now in the dashboard when you like (it knocks on your router's doors).\n";
     for (uint8_t i = 0; i < _openCount && i < 10; i++) {
         const PortInfo& info = getPortInfo(_openPorts[i]);
         msg += String(levelIcon(info.level)) + " " + String(_openPorts[i]) + " " + info.name + "\n";
@@ -306,6 +306,17 @@ String PortScannerModule::deepFoundCsv() {
         csv += _deepFound[i];
     }
     return csv;
+}
+
+void PortScannerModule::deepRestart() {
+    bool was = _deepEnabled;
+    if (was) setDeepEnabled(false);
+    _deepPort = 1;
+    _deepSinceSave = 0;
+    _deepFoundCount = 0;
+    Storage.saveUInt("deep_port", 1);
+    Storage.saveString("deep_found", "");
+    if (was) setDeepEnabled(true);
 }
 
 void PortScannerModule::setDeepEnabled(bool on) {
@@ -403,7 +414,8 @@ void PortScannerModule::finishDeepCycle() {
         TelegramQueue.enqueue(msg, worst);
     }
 
-    // Start the next cycle
+    // Round over: it stops (manual); the next Start begins a new round
+    _deepEnabled    = false;
     _deepLast       = found;
     _deepFoundCount = 0;
     _deepPort       = 1;

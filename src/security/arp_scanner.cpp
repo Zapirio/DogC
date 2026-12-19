@@ -1,6 +1,9 @@
 #include "security/arp_scanner.h"
 #include "core/probe_gate.h"
+#include "security/lan_listen.h"
 #include "core/activity_log.h"
+#include "core/scheduler.h"
+#include "security/port_scanner.h"
 #include "monitor/lan_watch.h"
 
 #include "core/lwip_lock.h"
@@ -25,6 +28,14 @@ uint16_t  ArpScannerModule::_nextHost = 1;
 unsigned long ArpScannerModule::_batchSentMs = 0;
 unsigned long ArpScannerModule::_harvestMs = 0;
 unsigned long ArpScannerModule::_nameSentMs = 0;
+uint8_t   ArpScannerModule::_targets[32];
+uint8_t   ArpScannerModule::_nTargets = 0, ArpScannerModule::_doneTargets = 0, ArpScannerModule::_probes = 0,
+          ArpScannerModule::_skipped = 0, ArpScannerModule::_unicast = 0;
+bool      ArpScannerModule::_full = false;
+ArpScannerModule::Round ArpScannerModule::_round = ArpScannerModule::ROUND_LISTEN;
+unsigned long ArpScannerModule::_lastAskedMs = 0;
+unsigned long ArpScannerModule::_lastFullMs = 0;
+unsigned long ArpScannerModule::_roundStartMs = 0;
 IPAddress ArpScannerModule::_localIp;
 IPAddress ArpScannerModule::_gatewayIp;
 uint8_t   ArpScannerModule::_myMac[6] = {0};
@@ -122,12 +133,17 @@ const char* ArpScannerModule::lookupVendor(const uint8_t* mac) {
 uint8_t ArpScannerModule::getProgressPercent() {
     switch (_phase) {
         case PH_ARP:
-            return (uint8_t)(((uint32_t)(_nextHost - 1) * 90UL) / 254UL);
+            return (uint8_t)(_nTargets ? ((uint32_t)_doneTargets * 90UL) / _nTargets : 0);
         case PH_NAMES:
             return (uint8_t)(90 + (_deviceCount ? (_nameIdx * 9U) / _deviceCount : 9));
         default:
             return 100;
     }
+}
+
+uint32_t ArpScannerModule::getEtaSec() {
+    if (_phase != PH_ARP || _doneTargets >= _nTargets) return 0;
+    return (uint32_t)(_nTargets - _doneTargets) * (ARP_STEP_MS / 1000UL);
 }
 
 void ArpScannerModule::refreshTrust() {
@@ -176,8 +192,11 @@ bool ArpScannerModule::runScanStep() {
         _nextHost      = 1;
         _batchSentMs   = 0;               // Nothing asked yet: the first request waits for the gate
         _harvestMs     = 0;
+        if (_round == ROUND_LISTEN) return listenRound();
+        buildTargets();
+        _roundStartMs  = millis();
         _phase         = PH_ARP;
-        Serial.println(F("[ARP] Starting LAN subnet scan (one address every 0.25 s)..."));
+        Serial.printf("[ARP] Starting a %s round: %u addresses to look at\n", _full ? "full" : "usual", _nTargets);
         return false;
     }
 
@@ -194,12 +213,36 @@ bool ArpScannerModule::runScanStep() {
             _harvestMs = now;
         }
 
+        // Addresses not in this round, or heard announcing themselves a moment ago: no question
+        while (_nextHost <= 254) {
+            uint8_t h = (uint8_t)_nextHost, mac[6];
+            if (!targeted(h)) { _nextHost++; continue; }
+            if (!LanListen::heard(h, ARP_HEARD_SKIP_MS, mac)) break;
+            addScanResult(IPAddress(_localIp[0], _localIp[1], _localIp[2], h), mac);
+            _skipped++; _doneTargets++; _nextHost++;
+        }
+
         if (_nextHost > 254) {
             // Everyone asked: give the last ones time to reply, read the table a last time
             if (_batchSentMs && now - _batchSentMs < ARP_BATCH_WAIT_MS) return false;
             if (_batchSentMs) harvestArpTable();
             _batchSentMs = 0;
             ProbeGate::touch();                 // The other checks wait a little after the round
+            if (_full) _lastFullMs = millis() | 1;
+            _lastAskedMs = millis() | 1;
+            Scheduler.firstScanDone(TaskScheduler::FIRST_ARP);   // The first complete check is done
+            // Some devices never answer the question (a travel router here) but talk on their
+            // own: heard during the round, or in the 5 minutes before it = online
+            for (int h = 1; h <= 254; h++) {
+                if (!targeted(h)) continue;
+                uint32_t ip = IPAddress(_localIp[0], _localIp[1], _localIp[2], h);
+                bool found = false;
+                for (uint8_t i = 0; i < _scanCount && !found; i++) found = _scan[i].ip == ip;
+                uint8_t mac[6];
+                if (!found && LanListen::heard(h, ARP_HEARD_SKIP_MS + (now - _roundStartMs), mac)) { addScanResult(ip, mac); _skipped++; }
+            }
+            Serial.printf("[ARP] %s round: %u heard (not asked), %u asked (%u directly to the device)\n",
+                          _full ? "Full" : "Usual", _skipped, _probes, _unicast);
             publishResults();
             if (startNamePhase()) {
                 _phase = PH_NAMES;
@@ -210,11 +253,11 @@ bool ArpScannerModule::runScanStep() {
             return true;
         }
 
-        // The round starts when the gate is free, then holds it: one address every ARP_STEP_MS
+        // The round starts when the gate is free, then holds it: one question every step
         if (!_batchSentMs) { if (!ProbeGate::take()) return false; }
         else if (now - _batchSentMs < ARP_STEP_MS) return false;
         else ProbeGate::touch();
-        if (!sendBatch()) {
+        if (!sendProbe((uint8_t)_nextHost++)) {
             abortScan("Network interface lost during scan");
             return true;
         }
@@ -230,21 +273,97 @@ bool ArpScannerModule::runScanStep() {
     return false;
 }
 
-bool ArpScannerModule::sendBatch() {
+// Only listening (the default): no question to anyone. The devices heard talking in the
+// last ARP_LISTEN_WINDOW_MS are online; those found by the last check that asked stay listed
+// for that long too (some devices hardly ever talk on their own).
+bool ArpScannerModule::listenRound() {
+    uint8_t bits[32] = {0}, mac[6];
+    LanListen::hosts(ARP_LISTEN_WINDOW_MS, bits);
+    for (int h = 1; h <= 254; h++) {
+        if (!(bits[h >> 3] & (1 << (h & 7))) || h == _localIp[3]) continue;
+        if (LanListen::heard(h, ARP_LISTEN_WINDOW_MS, mac))
+            addScanResult(IPAddress(_localIp[0], _localIp[1], _localIp[2], h), mac);
+    }
+    uint8_t heard = _scanCount;
+    if (_lastAskedMs && millis() - _lastAskedMs < ARP_LISTEN_WINDOW_MS) {
+        for (uint8_t i = 0; i < _deviceCount; i++) {
+            bool found = false;
+            for (uint8_t j = 0; j < _scanCount && !found; j++) found = _scan[j].ip == _devices[i].ip;
+            if (!found) addScanResult(_devices[i].ip, _devices[i].mac);
+        }
+    }
+    Serial.printf("[ARP] Listening round: %u heard talking, %u from the last check\n", heard, _scanCount - heard);
+    _full = false;
+    _nTargets = _doneTargets = 0;
+    publishResults();
+    if (startNamePhase()) { _phase = PH_NAMES; return false; }
+    reportScan();
+    _phase = PH_IDLE;
+    return true;
+}
+
+// Which addresses this round looks at: all of them after the start and once a day,
+// otherwise the zones around the addresses seen in the last day (and the router's)
+void ArpScannerModule::buildTargets() {
+    memset(_targets, 0, sizeof(_targets));
+    _full = _round == ROUND_FULL || !_lastFullMs || millis() - _lastFullMs >= ARP_FULL_EVERY_MS;
+    if (_full) {
+        memset(_targets, 0xFF, sizeof(_targets));
+    } else {
+        uint8_t known[32] = {0};
+        for (uint8_t i = 0; i < _deviceCount; i++) { uint8_t h = IPAddress(_devices[i].ip)[3]; known[h >> 3] |= 1 << (h & 7); }
+        LanListen::hosts(ARP_KNOWN_MS, known);
+        uint8_t g = _gatewayIp[3]; known[g >> 3] |= 1 << (g & 7);
+        for (int h = 1; h <= 254; h++) {
+            if (!(known[h >> 3] & (1 << (h & 7)))) continue;
+            for (int z = h - ARP_ZONE_BELOW; z <= h + ARP_ZONE_ABOVE; z++)
+                if (z >= 1 && z <= 254) _targets[z >> 3] |= 1 << (z & 7);
+        }
+    }
+    _targets[0] &= ~1;                                                    // .0 is the network itself
+    _targets[31] &= ~0x80;                                                // .255 is "everyone"
+    uint8_t me = _localIp[3]; _targets[me >> 3] &= ~(1 << (me & 7));       // Not ourselves
+    _nTargets = 0;
+    for (int h = 1; h <= 254; h++) if (targeted(h)) _nTargets++;
+    _doneTargets = _probes = _skipped = _unicast = 0;
+}
+
+// One question about one address. A device DogC already knows (same address, and nobody
+// else heard there lately) is asked directly, to its MAC: the router sees an ordinary
+// "are you still there?", like every device does. Otherwise the usual question to everyone.
+bool ArpScannerModule::sendProbe(uint8_t host) {
+    uint8_t mac[6];
+    bool known = false;
+    uint32_t ip = IPAddress(_localIp[0], _localIp[1], _localIp[2], host);
+    for (uint8_t i = 0; i < _deviceCount && !known; i++)
+        if (_devices[i].ip == ip) { memcpy(mac, _devices[i].mac, 6); known = true; }
+    if (!known) known = LanListen::heard(host, ARP_KNOWN_MS, mac);
+    if (known && LanListen::otherMac(host, mac, ARP_KNOWN_MS)) known = false;   // Someone else used it
+
     TcpipCoreLock lock;
     struct netif* nif = netif_default;
     if (nif == nullptr) return false;
-
-    uint8_t sent = 0;
-    while (_nextHost <= 254 && sent < ARP_BATCH_SIZE) {
-        uint8_t host = (uint8_t)_nextHost++;
-        if (host == _localIp[3]) continue;   // Skip ourselves
-
-        ip4_addr_t target;
-        IP4_ADDR(&target, _localIp[0], _localIp[1], _localIp[2], host);
-        etharp_request(nif, &target);
-        sent++;
+    ip4_addr_t target;
+    IP4_ADDR(&target, _localIp[0], _localIp[1], _localIp[2], host);
+    bool sent = false;
+    if (known && nif->linkoutput) {
+        struct pbuf* p = pbuf_alloc(PBUF_RAW, 42, PBUF_RAM);
+        if (p) {
+            uint8_t* f = (uint8_t*)p->payload;
+            uint32_t me = (uint32_t)_localIp;
+            memcpy(f, mac, 6); memcpy(f + 6, _myMac, 6); f[12] = 0x08; f[13] = 0x06;   // Ethernet: to that device
+            f[14] = 0; f[15] = 1; f[16] = 0x08; f[17] = 0; f[18] = 6; f[19] = 4;         // ARP for IPv4
+            f[20] = 0; f[21] = 1;                                                         // Request
+            memcpy(f + 22, _myMac, 6); memcpy(f + 28, &me, 4);
+            memset(f + 32, 0, 6);      memcpy(f + 38, &target.addr, 4);
+            sent = nif->linkoutput(nif, p) == ERR_OK;
+            pbuf_free(p);
+        }
+        if (sent) _unicast++;
     }
+    if (!sent) etharp_request(nif, &target);
+    _probes++;
+    _doneTargets++;
     _batchSentMs = millis() | 1;   // (0 = nothing waiting)
     return true;
 }
@@ -364,6 +483,7 @@ void ArpScannerModule::reportScan() {
 
     Serial.printf("[ARP] Scan finished. Active: %u | Unknown: %u | New: %u | Named: %u | Free Heap: %lu B\n",
                   _deviceCount, unknownCount, newUnknown, named, (unsigned long)ESP.getFreeHeap());
+    PortScannerModule::sendFirstReport();   // After Telegram pairing: once, with what DogC saw
 }
 
 // ============================================================================
@@ -422,7 +542,7 @@ bool ArpScannerModule::startNamePhase() {
     for (uint8_t i = 0; i < _deviceCount; i++) {
         NameCacheEntry* e = findName(_devices[i].mac);
         if (e && e->name[0]) continue;                                           // Already named
-        if (e && e->tries > 0 && (_scanNumber % NAME_RETRY_SCANS) != 0) continue; // Retry later
+        if (e && e->tries > 0 && (_round == ROUND_LISTEN || (_scanNumber % NAME_RETRY_SCANS) != 0)) continue; // Retry later (only when asking)
         _nameMask |= (1UL << i);
     }
     if (_nameMask == 0) return false;

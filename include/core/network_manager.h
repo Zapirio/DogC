@@ -23,6 +23,7 @@ public:
     void   applyName(const String& dogName);
     String localName() const { return _mdnsName; }
     static String hostNameFor(const String& dogName);
+    static String dhcpNameFor(const String& dogName);   // For the router's device list ("DogC")
 
     // No home Wi-Fi for 2 minutes: a hotspot comes back, to reach the dashboard and change
     // the Wi-Fi; off again once the Wi-Fi works. "DogC-Rescue" with the home Wi-Fi's own

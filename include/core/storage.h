@@ -13,8 +13,8 @@ struct SystemConfig {
     String wifiPass;
     String tgBotToken;
     String tgChatId;
-    bool   arpEnabled;
-    bool   portsEnabled; // Periodic router port check
+    bool   arpEnabled;   // Network devices: listening to who talks on the network (asks nobody)
+    bool   portsEnabled; // Unused: the router port check runs only when the user starts it
     bool   cryptoEnabled;
     bool   linksEnabled;
     bool   bleEnabled;       // Bluetooth radar watch + Telegram alerts

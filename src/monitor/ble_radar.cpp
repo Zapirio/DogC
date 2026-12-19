@@ -47,8 +47,8 @@ static volatile bool  s_burstDone = false;
 static volatile uint32_t s_roundStartSec = 0;
 static volatile bool  s_synced = false;
 static volatile bool  s_hostRunning = false;
-static bool           s_roundLog = false;     // Scheduled watch round (shown in the activity feed)
 static uint8_t        s_lastNearby = 0;       // Devices heard in the last round (shown while Bluetooth is off)
+static bool           s_roundLog = false;     // Scheduled watch round: it also remembers devices (flash)
 
 SystemConfig* BleRadarModule::_cfg = nullptr;
 bool     BleRadarModule::_ready = false;
@@ -300,11 +300,11 @@ void BleRadarModule::setEnabled(bool on) {
     if (!on) {
         abort();
         stopBluetooth();
-        ActivityLog.add("BLE", true, "Bluetooth radar off");
+        ActivityLog.add("BT", true, "Bluetooth radar off");
     } else {
         _initFail = false;
         _lastWatchMs = millis() - (unsigned long)_everyMin * 60000UL + 5000UL;
-        ActivityLog.add("BLE", true, "Bluetooth radar on");
+        ActivityLog.add("BT", true, "Bluetooth radar on");
     }
 }
 
@@ -363,7 +363,7 @@ bool BleRadarModule::startBluetooth() {
     if (_ready) return true;
     if (_initFail && millis() - _failAt < BLE_FAIL_RETRY_MS) return false;
     if (ESP.getFreeHeap() < BLE_MIN_HEAP_INIT) {
-        ActivityLog.add("BLE", false, "Not enough free RAM to switch Bluetooth on, retrying later");
+        ActivityLog.add("BT", false, "Not enough free RAM to switch Bluetooth on, retrying later");
         return false;
     }
     uint32_t before = ESP.getFreeHeap();
@@ -380,7 +380,7 @@ bool BleRadarModule::startBluetooth() {
         if (fresh) { delete[] s_live; s_live = nullptr; }
         _initFail = true;
         _failAt = millis();
-        ActivityLog.add("BLE", false, "Bluetooth could not start, will retry later");
+        ActivityLog.add("BT", false, "Bluetooth could not start, will retry later");
         return false;
     }
     uint32_t after = ESP.getFreeHeap();
@@ -459,18 +459,18 @@ bool BleRadarModule::runStep() {
     switch (_phase) {
         case PH_IDLE: {
             bool watchRound = watchActive();
+            s_roundLog = watchRound;
             _lastWatchMs = now;
             if (!startBluetooth()) {
                 // Retry in a minute (not on every loop)
                 _lastWatchMs = now - (unsigned long)_everyMin * 60000UL + 60000UL;
                 return true;
             }
-            s_roundLog = watchRound;
             _bursts = BLE_BURSTS_WATCH;
             _burst = 0;
             s_roundStartSec = now / 1000;
             if (!startBurst()) {
-                ActivityLog.add("BLE", false, "Bluetooth radar could not listen, will retry");
+                ActivityLog.add("BT", false, "Bluetooth radar could not listen, will retry");
                 stopBluetooth(true);
                 return true;
             }
@@ -669,7 +669,7 @@ void BleRadarModule::processRound() {
                     bool tracker = isTrackerHint(r.hint);
                     if (tracker) level = LVL_DANGER;
                     String label = r.named ? String(r.name) : String(hintText(r.hint)[0] ? hintText(r.hint) : "Unnamed device");
-                    ActivityLog.alert("BLE", (tracker ? "Tracker tag very close: " : "Unknown device very close: ") + label, tracker ? LVL_DANGER : LVL_WARN);
+                    ActivityLog.alert("BT", (tracker ? "Tracker tag very close: " : "Unknown device very close: ") + label, tracker ? LVL_DANGER : LVL_WARN);
                     if (alertLines < 4) {
                         char dist[12];
                         snprintf(dist, sizeof(dist), "%.1f", distanceM(d.rssi));
@@ -725,10 +725,9 @@ void BleRadarModule::processRound() {
         TelegramQueue.enqueue(head + alerts + tail, level);
     }
 
-    if (s_roundLog) {
-        ActivityLog.add("BLE", true, "Radar: " + String(nearby) + " Bluetooth devices nearby" +
-                        (known ? ", " + String(known) + " known" : ""));
-    }
+    // Every round leaves its result in the activity feed (with or without the Telegram watch)
+    ActivityLog.add("BT", true, "Radar: " + String(nearby) + " Bluetooth devices nearby" +
+                    (known ? ", " + String(known) + " known" : ""));
 }
 
 // ============================================================================

@@ -11,7 +11,11 @@ enum AlertLevel : uint8_t {
 
 // Lightweight in-RAM feed shown at the top of the dashboard.
 // Uses fixed-size buffers (no heap allocations), so any module can call it safely.
-// Consecutive identical messages are merged into one entry with a repeat counter.
+// Activity (newest first): a check that gives the same result as that source's last line
+// moves that line to the top with the new time, instead of adding one more; each source
+// keeps at most ACTIVITY_PER_SRC lines, so a frequent check (the network listener every
+// 5 minutes) can't push the others out. Alerts: consecutive identical alerts are merged
+// with a repeat counter.
 struct ActivityEntry {
     uint32_t t;        // Uptime in seconds when the entry was (last) recorded
     uint16_t repeat;   // How many times this message was repeated in a row
@@ -36,9 +40,9 @@ public:
     void clearAlerts() { _alrCount = 0; }                  // "Clear" on the dashboard (the total stays)
 
 private:
-    ActivityEntry _act[ACTIVITY_LOG_SIZE];
+    ActivityEntry _act[ACTIVITY_LOG_SIZE];   // newest first (index 0)
     ActivityEntry _alr[ALERT_LOG_SIZE];
-    uint8_t _actHead = 0, _actCount = 0;   // head = index of the newest entry
+    uint8_t _actCount = 0;
     uint8_t _alrHead = 0, _alrCount = 0;
     uint32_t _alertTotal = 0;
 

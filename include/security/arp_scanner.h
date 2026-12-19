@@ -8,12 +8,14 @@
 #include "core/telegram_queue.h"
 
 #define MAX_LAN_DEVICES       32     // Devices kept per scan (also size of alert memory and name cache)
-// Gentle: at 8 every 300 ms (27 broadcasts a second for 10 s, every 2 minutes) DogC itself
-// stopped answering for ~20 s each round, and a burst of requests for every address is what
-// routers' anti-scan protection looks for. Now one address every ARP_STEP_MS (config.h,
-// 4 a second): a round takes about a minute, and the user chooses how often it runs.
+// Gentle: a burst of requests for every address is what routers' anti-scan protection looks
+// for (an Arris cut DogC off with 254 questions a minute). So a round asks as little as it can:
+//  - a full round (.1-.254, one a second, ~4 min) only after the start and once a day;
+//  - the usual rounds look only around the addresses seen in the last day (zones), where
+//    the router gives new devices an address;
+//  - devices heard announcing themselves in the last 5 minutes (lan_listen.h) aren't asked;
+//  - a known device is asked directly ("are you still there?", to its MAC), not everyone.
 // The round holds the probe gate (core/probe_gate.h): no other check probes meanwhile.
-#define ARP_BATCH_SIZE        1      // ARP requests per step (lwIP's ARP table only holds 10 entries)
 #define ARP_BATCH_WAIT_MS     500    // Time given to devices to reply before the last read of the table
 #define ARP_HARVEST_MS        100    // The table is read this often while asking (10 entries: never full)
 
@@ -41,7 +43,17 @@ public:
     // Scheduler step: runs one small chunk of the scan (never blocks for long).
     // Returns true when the scan (including name lookup) is complete.
     static bool runScanStep();
+
+    // What the next round does (the scheduler chooses before starting it):
+    //  LISTEN: asks nobody, lists the devices heard talking (the default, see config.h)
+    //  AUTO:   the automatic scan (zones around the known devices, all of them once a day)
+    //  FULL:   all 254 addresses (the first time, or "Scan now")
+    enum Round : uint8_t { ROUND_LISTEN, ROUND_AUTO, ROUND_FULL };
+    static void setNextRound(Round r) { _round = r; }
+    static uint32_t getLastAskedSec() { return _lastAskedMs / 1000; }
+    static bool isAsking() { return _phase != PH_IDLE && _round != ROUND_LISTEN; }   // A round that asks the devices
     static uint8_t getProgressPercent();
+    static uint32_t getEtaSec();   // Seconds left in the running round (an estimate: some get skipped)
     static void abort();   // Stops a scan cleanly (used by the scheduler's time budget)
 
     // Resets the anti-spam memory (devices already alerted)
@@ -81,6 +93,13 @@ private:
     static unsigned long _batchSentMs;
     static unsigned long _harvestMs;     // Last read of the ARP table
     static unsigned long _nameSentMs;    // Last name question
+    static uint8_t   _targets[32];      // Addresses this round looks at (bit = last byte)
+    static uint8_t   _nTargets, _doneTargets, _probes, _skipped, _unicast;
+    static bool      _full;              // This round looks at all 254 addresses
+    static Round     _round;             // What this round does
+    static unsigned long _lastAskedMs;   // Last round that asked the devices (0 = none since the start)
+    static unsigned long _lastFullMs;    // Last full round (0 = none since the start)
+    static unsigned long _roundStartMs;  // When this round started
     static IPAddress _localIp;
     static IPAddress _gatewayIp;
     static uint8_t   _myMac[6];
@@ -101,7 +120,10 @@ private:
     static uint8_t _alertedCount;
     static bool    _gatewayAutoWhitelisted;
 
-    static bool sendBatch();
+    static void buildTargets();
+    static bool listenRound();
+    static bool targeted(uint8_t h) { return _targets[h >> 3] & (1 << (h & 7)); }
+    static bool sendProbe(uint8_t host);
     static void harvestArpTable();
     static void addScanResult(uint32_t ip, const uint8_t* mac);
     static void publishResults();

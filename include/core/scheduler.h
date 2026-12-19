@@ -68,10 +68,20 @@ public:
     uint16_t getStoppedTasks() const  { return _stoppedTasks; }
     uint32_t getTasksRun() const      { return _tasksRun; }
 
-    // Run a check a few seconds from now (after Telegram pairing / list edits)
-    void requestPortScanSoon(unsigned long delayMs = 5000UL) {
-        if (_state != SystemState::TASK_PORT_SCAN) _lastPortsMs = millis() - Timing::ms(Timing::PORTS) + delayMs;
-    }
+    // "Start" in the dashboard: network devices (all 254 addresses) or router ports; "Stop"
+    void stop(SystemState task);
+    void requestArpNow()   { _arpNow = true; }
+    void requestPortsNow() { _portsNow = true; }
+    bool arpNowPending() const   { return _arpNow; }
+    bool portsNowPending() const { return _portsNow; }
+
+    // The very first time DogC is on the home Wi-Fi it asks all the addresses once, to show
+    // what is on the network; then it only listens, unless the user starts a check
+    static const uint8_t FIRST_ARP = 1;
+    void firstScanDone(uint8_t bit);
+    bool firstPending(uint8_t bit) const { return !(_first & bit); }
+
+    // Run a check a few seconds from now (after list edits)
     void requestLinksCheckSoon()   { if (_state != SystemState::TASK_LINK_CHECK) _lastLinksMs = millis() - Timing::ms(Timing::LINKS) + 3000UL; }
     void requestBitcoinCheckSoon() { if (_state != SystemState::TASK_CRYPTO_CHECK) _lastCryptoMs = millis() - Timing::ms(Timing::BTC) - 60000UL; }
 
@@ -81,6 +91,9 @@ private:
 
     unsigned long _lastArpMs      = 0;
     unsigned long _lastPortsMs    = 0;
+    bool          _arpNow         = false;
+    bool          _portsNow       = false;
+    uint8_t       _first          = 0;       // FIRST_* bits done (NVS "first_scan")
     unsigned long _lastCryptoMs   = 0;
     unsigned long _lastLinksMs    = 0;
     unsigned long _lastBleMs      = 0;

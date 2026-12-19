@@ -27,8 +27,7 @@ uint8_t runCommand(uint8_t kind, const String& name, const String& text, String&
             Scheduler.requestLinksCheckSoon(); reply = "checking the links"; return nlp::RES_OK;
         }
         if (name == "check-ports") {
-            if (!_c || !_c->portsEnabled) { reply = "the router port check is off"; return nlp::RES_FAIL; }
-            Scheduler.requestPortScanSoon(); reply = "checking the router ports"; return nlp::RES_OK;
+            Scheduler.requestPortsNow(); reply = "checking the router ports"; return nlp::RES_OK;
         }
         if (name == "check-bitcoin") {
             if (!_c || !_c->cryptoEnabled) { reply = "Bitcoin watch is off"; return nlp::RES_FAIL; }

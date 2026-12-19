@@ -36,9 +36,12 @@ public:
     static const char* getVerdictText();
     static const PortInfo& getPortInfo(uint16_t port);
 
-    // Deep scan: all 65,535 router ports, 1 per second in idle time (opt-in).
-    // Progress survives reboots; when the last port is reached it starts again.
+    // Deep scan: all 65,535 router ports, slowly in idle time, only when the user starts it.
+    // Pause keeps the progress (even after a restart); a finished round stops by itself.
     static void setDeepEnabled(bool on);
+    static void deepRestart();    // From port 1 again, forgetting this round's findings
+    // Sent once after Telegram is paired (also from the network scan: the ports may never be checked)
+    static void sendFirstReport();
     static void stepIdleScan();   // Hook for Scheduler.registerIdleStepTask()
     static bool isDeepEnabled() { return _deepEnabled; }
     static uint32_t getDeepPort() { return _deepPort; }
@@ -76,7 +79,6 @@ private:
     static uint16_t  _scanPorts[TOP_PORTS_COUNT];
     static uint8_t   _scanCount;
     static void finishFastScan();
-    static void sendFirstReport();
 
     static bool checkTcpPort(const IPAddress& ip, uint16_t port, uint16_t timeoutMs = 180);
     static String getServiceName(uint16_t port);

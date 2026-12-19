@@ -16,7 +16,6 @@ uint32_t UpnpWatchModule::_lastSec = 0;
 bool     UpnpWatchModule::_dismissed = false;
 String   UpnpWatchModule::_why;
 
-static const uint32_t UPNP_FIRST_MS   = 600000UL;    // First check 10 minutes after start (see config.h)
 static const uint32_t SSDP_WAIT_MS    = 3000UL;
 static const uint32_t HTTP_TIMEOUT_MS = 3000UL;
 static const uint16_t SSDP_LOCAL_PORT = 50312;
@@ -425,7 +424,6 @@ static bool sameMap(const UpnpMap& a, const UpnpMap& b) {
 static void finish(uint8_t state) {
     bool firstEver = Storage.loadUInt("upnp_init", 0) == 0;
     bool firstBoot = UpnpWatchModule::getState() == 0;
-    uint8_t prevState = UpnpWatchModule::getState();
     uint32_t wasOn = Storage.loadUInt("upnp_on", 0);   // Last definite answer: 1 off, 2 on
 
     // What opened / closed since the last check (activity log -> also the NAS log)
@@ -529,12 +527,12 @@ static void finish(uint8_t state) {
             String msg = String(riskyNew ? "🔴" : "⚠️") + " *New port" + (newN > 1 ? "s" : "") + " open to the internet*\n\n" + lines;
             if (riskyNew) msg += "\n🔴 = a risky service, or a device you haven't trusted. Check it now.\n";
             TelegramQueue.enqueue(msg + tail, lv);
-        } else if (firstBoot && prevState == 0) {
-            ActivityLog.note("UPNP", state == 2 && s_scanN ? LVL_WARN : LVL_OK,
-                             state != 2 ? String("UPnP is off on your router")
-                             : s_scanN ? "UPnP on: " + String(s_scanN) + " port(s) open to the internet"
-                                       : String("UPnP is on, nothing is open to the internet right now"));
         }
+        // Every check leaves its result in the activity feed, good news too
+        ActivityLog.note("UPNP", riskyNew ? LVL_DANGER : state == 2 && s_scanN ? LVL_WARN : LVL_OK,
+                         state != 2 ? String("UPnP is off on your router")
+                         : s_scanN ? "UPnP on: " + String(s_scanN) + " port(s) open to the internet"
+                                   : String("UPnP is on, nothing is open to the internet right now"));
     }
     if (state == 1 || state == 2) {
         if (wasOn != state) {
@@ -569,11 +567,10 @@ void UpnpWatchModule::begin(SystemConfig* cfg) {
     _dismissed = Storage.loadUInt("upnp_dis", 0) == 1;
 }
 
+// Manual only: some routers cut off a device that asks them too often
+bool UpnpWatchModule::_runNow = false;
 bool UpnpWatchModule::isDue() {
-    if (!_cfg || !_cfg->upnpEnabled) return false;
-    uint32_t now = millis();
-    if (!s_ranOnce) return now >= UPNP_FIRST_MS;
-    return now - s_lastRunMs >= Timing::ms(Timing::UPNP);
+    return _runNow;
 }
 
 void UpnpWatchModule::abort() {
@@ -587,6 +584,7 @@ bool UpnpWatchModule::runStep() {
     switch (s_phase) {
         case PH_IDLE:
             if (!ProbeGate::take()) return false;    // Each question to the router goes through the gate
+            _runNow = false;
             s_ranOnce = true;
             s_lastRunMs = millis();
             s_why = String();

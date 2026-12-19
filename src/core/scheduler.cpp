@@ -2,6 +2,8 @@
 #include "core/timing.h"
 #include "core/activity_log.h"
 #include "core/mem_guard.h"
+#include "core/storage.h"
+#include "security/arp_scanner.h"
 #include "monitor/bitcoin_watch.h"
 
 TaskScheduler Scheduler;
@@ -10,7 +12,7 @@ TaskScheduler Scheduler;
 // stopped cleanly and retried at its next turn.
 // The checks that ask the home network go one probe every PROBE_GAP_MS (core/probe_gate.h):
 // they take minutes, and the radio tasks and Bitcoin may pause them meanwhile (runStep).
-static const unsigned long BUDGET_ARP_MS   = 600000UL;  // Normal: ~1-2 min (254 addresses, 4 a second, then the names)
+static const unsigned long BUDGET_ARP_MS   = 1800000UL; // Normal: under a minute; the daily full round ~4 min (254 addresses, one a second)
 // Router ports: 60 ports at the speed chosen by the user (1-15 a minute), plus 10 minutes of margin
 static unsigned long budgetPortsMs() { return 60UL * Timing::gapMs(Timing::PORT_SPEED) + 600000UL; }
 static const unsigned long BUDGET_BTC_MS   = 120000UL;  // Normal: 1-10 s
@@ -33,9 +35,9 @@ void TaskScheduler::begin(SystemConfig* cfg) {
     // First runs are staggered and none is right after the start: a router that sees a new
     // device knock on its doors at once may take it for an attack (see config.h)
     _state = SystemState::IDLE;
+    _first = (uint8_t)Storage.loadUInt("first_scan", 0);
     unsigned long now = millis();
-    _lastArpMs    = now - (Timing::ms(Timing::ARP) - FIRST_ARP_SCAN_MS);
-    _lastPortsMs  = now - (Timing::ms(Timing::PORTS) - FIRST_PORT_SCAN_MS);
+    _lastArpMs    = now;     // Listening rounds every ARP_LISTEN_EVERY_MS; the very first check FIRST_ARP_SCAN_MS after the start
     _lastCryptoMs = now - (Timing::ms(Timing::BTC) - 30000UL);
     _lastLinksMs  = now - (Timing::ms(Timing::LINKS) - 50000UL);
     Serial.printf("[SCHED] Started in IDLE mode (Free Heap: %lu B)\n", (unsigned long)_minHeapRecorded);
@@ -79,29 +81,38 @@ void TaskScheduler::loop() {
             }
 #endif
 
-            // 3. Network devices (ARP)
-            if (_cfg->arpEnabled && _cbArp && uplink && due(_lastArpMs, Timing::ms(Timing::ARP), now)) {
-                if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "ARP")) {
-                    startTask(SystemState::TASK_ARP_SCAN, _lastArpMs);
-                    return;
+            // 3. Network devices: listening (asks nobody) while the user leaves it on; asking the
+            //    devices (all 254 addresses) only the very first time, or with "Start"
+            {
+                bool first = firstPending(FIRST_ARP);
+                bool want  = _arpNow || first || _cfg->arpEnabled;
+                unsigned long every = first ? FIRST_ARP_SCAN_MS : ARP_LISTEN_EVERY_MS;
+                if (_cbArp && uplink && want && (_arpNow || due(_lastArpMs, every, now))) {
+                    if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "ARP")) {
+                        ArpScannerModule::setNextRound(_arpNow || first ? ArpScannerModule::ROUND_FULL
+                                                                        : ArpScannerModule::ROUND_LISTEN);
+                        _arpNow = false;
+                        startTask(SystemState::TASK_ARP_SCAN, _lastArpMs);
+                        return;
+                    }
+                    postpone(_lastArpMs, every);
                 }
-                postpone(_lastArpMs, Timing::ms(Timing::ARP));
             }
 
-            // 4. Router port vulnerability (quick check)
-            if (_cfg->portsEnabled && _cbPorts && uplink && due(_lastPortsMs, Timing::ms(Timing::PORTS), now)) {
+            // 4. Router port vulnerability (quick check): only when the user starts it
+            if (_portsNow && _cbPorts && uplink) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "PORTS")) {
+                    _portsNow = false;
                     startTask(SystemState::TASK_PORT_SCAN, _lastPortsMs);
                     return;
                 }
-                postpone(_lastPortsMs, Timing::ms(Timing::PORTS));
             }
 
 #if FEATURE_BLE_RADAR
             // 5. Bluetooth radar: live while the radar page is open, plus the watch
             //    rounds chosen by the user (the module keeps its own timers)
             if (_cbBle && _bleDue && (!_bleBlocked || now - _lastBleMs >= RETRY_LOW_HEAP_MS) && _bleDue()) {
-                if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "BLE")) {
+                if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "BT")) {
                     _bleBlocked  = false;
                     _taskStartMs = now;
                     _state = SystemState::TASK_BLE_SCAN;
@@ -170,7 +181,7 @@ void TaskScheduler::loop() {
         case SystemState::TASK_PORT_SCAN:     runStep(_cbPorts,    _abPorts,    budgetPortsMs(),  "PORTS"); break;
         case SystemState::TASK_CRYPTO_CHECK:  runStep(_cbCrypto,   _abCrypto,   BUDGET_BTC_MS,   "BTC");   break;
         case SystemState::TASK_LINK_CHECK:    runStep(_cbLinks,    _abLinks,    BUDGET_LINKS_MS, "LINKS"); break;
-        case SystemState::TASK_BLE_SCAN:      runStep(_cbBle,      _abBle,      BUDGET_BLE_MS,   "BLE");   break;
+        case SystemState::TASK_BLE_SCAN:      runStep(_cbBle,      _abBle,      BUDGET_BLE_MS,   "BT");   break;
         case SystemState::TASK_ADVANCED_SCAN: runStep(_cbAdvanced, _abAdvanced, BUDGET_NET_MS,   "NET");   break;
         case SystemState::TASK_UPNP_CHECK:    runStep(_cbUpnp,     _abUpnp,     BUDGET_UPNP_MS,  "UPNP");  break;
         case SystemState::TASK_LAN_PORTS:     runStep(_cbLanp,     _abLanp,     BUDGET_LANP_MS,  "LANP");  break;
@@ -191,6 +202,28 @@ bool TaskScheduler::bitcoinDue(unsigned long now) const {
 }
 
 // The interval is measured from the start of a task, so a long scan doesn't shift the schedule
+// "Stop" in the dashboard: a check that asks the router, running, paused or waiting
+void TaskScheduler::stop(SystemState task) {
+    AbortFn ab = task == SystemState::TASK_ARP_SCAN   ? _abArp
+               : task == SystemState::TASK_PORT_SCAN  ? _abPorts
+               : task == SystemState::TASK_UPNP_CHECK ? _abUpnp : nullptr;
+    if (task == SystemState::TASK_ARP_SCAN)  _arpNow = false;
+    if (task == SystemState::TASK_PORT_SCAN) _portsNow = false;
+    if (_state == task) {
+        if (ab) ab();
+        enterCooldown(COOLDOWN_LIGHT_MS);
+    } else if (_pausedState == task) {       // Paused for Bitcoin/Bluetooth: it won't come back
+        if (ab) ab();
+        _pausedState = SystemState::IDLE;
+    }
+}
+
+void TaskScheduler::firstScanDone(uint8_t bit) {
+    if (_first & bit) return;
+    _first |= bit;
+    Storage.saveUInt("first_scan", _first);
+}
+
 void TaskScheduler::startTask(SystemState task, unsigned long& lastMs) {
     lastMs       = millis();
     _taskStartMs = lastMs;

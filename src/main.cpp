@@ -10,6 +10,7 @@
 #include "core/web_ui.h"
 #include "core/activity_log.h"
 #include "security/arp_scanner.h"
+#include "security/lan_listen.h"
 #include "security/port_scanner.h"
 #include "monitor/link_checker.h"
 #include "monitor/bitcoin_watch.h"
@@ -190,11 +191,20 @@ void setup() {
 void loop() {
     esp_task_wdt_reset();   // "I'm alive": if this stops for 60 s the chip restarts itself
 
+    // The deep scan stops by itself at the end of its round: remembered as stopped
+    if (sysConfig.deepScanEnabled && !PortScannerModule::isDeepEnabled()) {
+        sysConfig.deepScanEnabled = false;
+        Storage.saveModuleFlags(sysConfig);
+    }
+
     // 1. Controlla pressione prolungata tasto fisico BOOT per reset di fabbrica
     checkFactoryResetButton();
 
     // 2. Gestisce Captive Portal DNS e riconnessione Wi-Fi casa
     NetManager.loop();
+#ifndef NO_LISTEN
+    LanListen::loop();      // Listens to the devices announcing themselves (network scan asks fewer)
+#endif
 
     // 3. Gestisce richieste HTTP della Web UI
     WebUI.loop();

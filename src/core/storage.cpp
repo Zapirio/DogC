@@ -67,7 +67,7 @@ String StorageManager::normalizeMac(String mac) {
 // points, deep scan progress) is learned again.
 struct PortableSetting { const char* key; char type; };   // 'b' bool, 'u' number
 static const PortableSetting PORTABLE[] = {
-    {"mod_arp", 'b'}, {"mod_ports", 'b'}, {"mod_crypto", 'b'}, {"mod_links", 'b'}, {"mod_ble", 'b'},
+    {"mod_listen", 'b'}, {"mod_crypto", 'b'}, {"mod_links", 'b'}, {"mod_ble", 'b'},
     {"mod_radar", 'b'}, {"repeater", 'b'}, {"mod_deep", 'b'}, {"mod_trap", 'b'}, {"mod_canary", 'b'},
     {"mod_checkin", 'b'}, {"mod_health", 'b'}, {"mod_evil", 'b'}, {"mod_mitm", 'b'}, {"mod_dns", 'b'}, {"mod_upnp", 'b'}, {"mod_lanp", 'b'}, {"mod_night", 'b'}, {"mod_dhcp", 'b'},
     {"btc_public", 'b'}, {"ble_every", 'u'}, {"ble_near", 'u'}, {"ble_far", 'u'}, {"tz_min", 'u'},
@@ -136,8 +136,11 @@ SystemConfig StorageManager::loadConfig() {
     cfg.wifiPass      = _prefs.getString("pass", "");
     cfg.tgBotToken    = _prefs.getString("tg_token", "");
     cfg.tgChatId      = _prefs.getString("tg_chat", "");
-    cfg.arpEnabled    = _prefs.getBool("mod_arp", true);
-    cfg.portsEnabled  = _prefs.getBool("mod_ports", true);
+    // Network devices: listening to who talks (on by default, the user can pause it). The
+    // checks that ask the router run only when the user starts them (dashboard): some
+    // routers cut off a device that asks a lot
+    cfg.arpEnabled    = _prefs.getBool("mod_listen", true);
+    cfg.portsEnabled  = false;
     cfg.cryptoEnabled = _prefs.getBool("mod_crypto", false);
     cfg.linksEnabled  = _prefs.getBool("mod_links", true);
     cfg.bleEnabled    = _prefs.getBool("mod_ble", false);
@@ -223,8 +226,7 @@ void StorageManager::saveIdentity(const String& dogName, const String& password)
 
 bool StorageManager::saveModuleFlags(const SystemConfig& cfg) {
     _prefs.begin("watchdog", false);
-    _prefs.putBool("mod_arp", cfg.arpEnabled);
-    _prefs.putBool("mod_ports", cfg.portsEnabled);
+    _prefs.putBool("mod_listen", cfg.arpEnabled);
     _prefs.putBool("mod_crypto", cfg.cryptoEnabled);
     _prefs.putBool("mod_links", cfg.linksEnabled);
     _prefs.putBool("mod_ble", cfg.bleEnabled);

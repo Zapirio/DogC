@@ -33,6 +33,10 @@ public:
     static bool isDue();
     static bool runStep();
     static void abort();
+    // Only when the user asks ("Start" in the dashboard): it asks the router
+    static void runNow()            { _runNow = true; }
+    static bool runNowPending()     { return _runNow; }
+    static void cancelRunNow()      { _runNow = false; }
 
     // 0 not checked yet, 1 UPnP off (or not supported), 2 on, 3 found but the list couldn't be read
     static uint8_t  getState()       { return _state; }
@@ -50,6 +54,7 @@ public:
     static void     _resetBanner();
 
 private:
+    static bool _runNow;
     static SystemConfig* _cfg;
     static UpnpMap* _maps;           // Heap, exactly _count entries (none while nothing is open)
     static uint8_t  _count, _state;

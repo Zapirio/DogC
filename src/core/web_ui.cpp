@@ -22,6 +22,7 @@
 #include "core/fw_update.h"
 #include "core/web_pages.h"     // The pages (web/*.html), gzipped by tools/build_web.py
 
+
 WebUIManager WebUI;
 
 // ============================================================================
@@ -221,6 +222,33 @@ void WebUIManager::begin(SystemConfig* cfg) {
     _server.on("/api/fw/check",      HTTP_POST, [this]() {
         if (!requireAuth()) return;
         FwUpdate::checkSoon();
+        _server.send(200, "text/plain", "OK");
+    });
+    // The scans' buttons. k: listen (listening to the network), arp (asking all the addresses),
+    // ports (60 common router ports), deep (all the other router ports), upnp (online ports).
+    // a: start, pause (listen, deep: keeps the progress), stop, restart (deep: from port 1)
+    _server.on("/api/scan",          HTTP_POST, [this]() {
+        if (!requireAuth()) return;
+        String k = _server.arg("k"), a = _server.arg("a");
+        bool start = a == "start", halt = a == "stop" || a == "pause";
+        if (k == "listen" && (start || halt)) {
+            _cfg->arpEnabled = start;
+            Storage.saveModuleFlags(*_cfg);
+            ActivityLog.add("ARP", true, start ? "Listening to the network" : "Listening paused");
+        } else if (k == "arp" && start)  Scheduler.requestArpNow();
+        else if (k == "arp" && halt)     Scheduler.stop(SystemState::TASK_ARP_SCAN);
+        else if (k == "ports" && start)  Scheduler.requestPortsNow();
+        else if (k == "ports" && halt)   Scheduler.stop(SystemState::TASK_PORT_SCAN);
+        else if (k == "upnp" && start)   UpnpWatchModule::runNow();
+        else if (k == "upnp" && halt) {
+            UpnpWatchModule::cancelRunNow();
+            Scheduler.stop(SystemState::TASK_UPNP_CHECK);
+        } else if (k == "deep" && (start || halt || a == "restart")) {
+            if (a == "restart") PortScannerModule::deepRestart();
+            _cfg->deepScanEnabled = !halt;
+            PortScannerModule::setDeepEnabled(!halt);
+            Storage.saveModuleFlags(*_cfg);
+        } else { _server.send(400, "text/plain", "Unknown command"); return; }
         _server.send(200, "text/plain", "OK");
     });
     _server.on("/api/dhcp/probe",    HTTP_POST, [this]() {
@@ -536,7 +564,7 @@ void WebUIManager::handlePollTgPairing() {
 
     // Send a first "everything OK / what to check" report right after pairing
     Storage.setFirstReportPending(true);
-    if (_cfg->portsEnabled) Scheduler.requestPortScanSoon();
+    if (ArpScannerModule::getLastScanSec()) PortScannerModule::sendFirstReport();   // Otherwise after the first look at the network
 
     String json = F("{\"paired\":true,\"bot\":\"");
     jsonAppendEscaped(json, _pendingBotName);
@@ -616,8 +644,16 @@ void WebUIManager::handleApiStatus() {
     json += tgReady ? "true" : "false";
     json += F(",\"arp\":");
     json += _cfg->arpEnabled ? "true" : "false";
-    json += F(",\"ports\":");
-    json += _cfg->portsEnabled ? "true" : "false";
+    json += F(",\"arpNow\":");                       // "Start" waiting for its turn
+    json += Scheduler.arpNowPending() ? "true" : "false";
+    json += F(",\"arpAsking\":");                    // Asking the devices now (not only listening)
+    json += ArpScannerModule::isAsking() ? "true" : "false";
+    json += F(",\"upnpNow\":");
+    json += UpnpWatchModule::runNowPending() ? "true" : "false";
+    json += F(",\"portsNow\":");
+    json += Scheduler.portsNowPending() ? "true" : "false";
+    json += F(",\"arpAsk\":");                       // Last check that asked the devices (s since start, 0 = none)
+    json += ArpScannerModule::getLastAskedSec();
     json += F(",\"arpAt\":");
     json += ArpScannerModule::getLastScanSec();
     json += F(",\"portAt\":");
@@ -631,6 +667,7 @@ void WebUIManager::handleApiStatus() {
         case SystemState::TASK_ARP_SCAN:
             json += "arp";
             prog = ArpScannerModule::getProgressPercent();
+            eta  = ArpScannerModule::getEtaSec();
             break;
         case SystemState::TASK_PORT_SCAN:
             json += "ports";
@@ -1010,7 +1047,6 @@ void WebUIManager::handleSaveModules() {
         return true;
     };
     flag("arp",    _cfg->arpEnabled);
-    flag("ports",  _cfg->portsEnabled);
     flag("links",  _cfg->linksEnabled);
     flag("ble",    _cfg->bleEnabled);
     if (flag("radar", _cfg->bleRadarEnabled)) BleRadarModule::setEnabled(_cfg->bleRadarEnabled);
@@ -1022,7 +1058,6 @@ void WebUIManager::handleSaveModules() {
     if (flag("deep", _cfg->deepScanEnabled)) PortScannerModule::setDeepEnabled(_cfg->deepScanEnabled);
     if (flag("evil", _cfg->evilTwinEnabled) && _cfg->evilTwinEnabled) NetGuardModule::resetEvilBaseline();
     flag("dns",  _cfg->dnsCheckEnabled);
-    flag("upnp", _cfg->upnpEnabled);
     flag("lanp", _cfg->lanPortsEnabled);
     flag("night", _cfg->nightWatchEnabled);
     if (flag("dhcp", _cfg->dhcpWatchEnabled) && _cfg->dhcpWatchEnabled) DhcpWatchModule::resetBaseline();   // Learn again
@@ -1322,7 +1357,7 @@ void WebUIManager::handleBleSettings() {
         _server.send(400, "text/plain", "The alert distance must be shorter than the ignore distance.");
         return;
     }
-    ActivityLog.add("BLE", true, "Radar settings saved");
+    ActivityLog.add("BT", true, "Radar settings saved");
     _server.send(200, "text/plain", "OK");
 }
 

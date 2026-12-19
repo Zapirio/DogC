@@ -11,7 +11,7 @@
 
 // The version, and where new ones are published (System › Update, tools/release.py).
 // BOARD_ID (set in platformio.ini) names this board's files in a release.
-#define DOGC_VERSION        "1.0.4"
+#define DOGC_VERSION        "1.0.5"
 #ifndef UPDATE_REPO
 #define UPDATE_REPO         "Zapirio/DogC"
 #endif
@@ -71,8 +71,17 @@
 // 5 a minute, Bitcoin every 10 min, links every 6 h, Evil Twin every 10 min...).
 // Bluetooth radar timing: chosen by the user too (1-15 min), see monitor/ble_radar.h
 #define FIRST_ARP_SCAN_MS       180000UL  // First network scan 3 minutes after the start
-#define FIRST_PORT_SCAN_MS      1200000UL // First router port check 20 minutes after the start
-#define ARP_STEP_MS             250UL     // Network scan: one address every 0.25 s (~1 min a round, then the names)
+// Network devices (security/arp_scanner.cpp): DogC listens to the devices announcing
+// themselves (security/lan_listen.h) and asks only the others, one question at a time:
+#define ARP_STEP_MS             1000UL    // One question a second, in every round: 5 in 5 s, far below what routers
+                                          // take for an attack (30-50 in a few seconds); a full round takes ~4 min
+#define ARP_FULL_EVERY_MS       86400000UL// A full round after the start, then once a day
+#define ARP_HEARD_SKIP_MS       300000UL  // Heard in the last 5 minutes: online, not asked
+#define ARP_KNOWN_MS            86400000UL// Addresses seen in the last day are "known" (their zones are checked)
+#define ARP_ZONE_BELOW          3         // Usual round: each known address and 3 below it...
+#define ARP_LISTEN_EVERY_MS 300000UL   // Only listening (default): the list is updated every 5 minutes
+#define ARP_LISTEN_WINDOW_MS 1800000UL // ...with the devices heard talking in the last 30 minutes
+#define ARP_ZONE_ABOVE          8         // ...and 8 above it (routers give new devices the first free one nearby)
 #define DEEP_SCAN_SAVE_EVERY    60        // Save deep scan progress to NVS every N ports
 #define HEALTH_PING_INTERVAL_MS 15000UL   // DoS attack detection: one ping every 15 seconds
 #define RETRY_LOW_HEAP_MS       15000UL   // Retry delay when a task is postponed for low RAM
@@ -91,7 +100,8 @@
 // ============================================================================
 // DASHBOARD ACTIVITY FEED (fixed-size RAM buffers)
 // ============================================================================
-#define ACTIVITY_LOG_SIZE       5     // Last N completed tasks
+#define ACTIVITY_LOG_SIZE       8     // Last N completed tasks (~96 bytes each, static RAM)
+#define ACTIVITY_PER_SRC        3     // ...at most N of them from the same source (ARP, BT...)
 #define ALERT_LOG_SIZE          5     // Last N alerts
 #define ACTIVITY_MSG_LEN        80    // Max chars per entry
 

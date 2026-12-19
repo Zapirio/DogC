@@ -74,7 +74,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 .shop span{font-size:1.3em}.shop:active{filter:brightness(1.1)}
 .soc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .soc a{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid #475569;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600}
-.soc a.yt{color:#ff4040;border-color:#ff4040}.soc a.tg{color:#2aabee;border-color:#2aabee}.soc a.gh{color:#38bdf8;border-color:#38bdf8;font-weight:800}.soc a.don{color:#ff4f8b;border-color:#ff4f8b}
+.soc a.tg{color:#2aabee;border-color:#2aabee}.soc a.don{color:#ff4f8b;border-color:#ff4f8b}
 .made{margin-top:14px;font-size:13px;color:#64748b}
 </style>
 </head>
@@ -106,14 +106,22 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </details>
 
 <details class="sec" id="d-lan"><summary>🛡️ Network Devices <span class="meta" id="lanS"></span></summary>
-<p class="note">DogC regularly lists the devices connected to your home network. Mark the ones you know as <b>trusted</b>: you'll be warned when a new, unknown one shows up.</p>
-<div class="row">Automatic scan<input type="checkbox" data-k="arp" onchange="tog(this)"></div>
-<div class="row">Scan every<select data-t="arp" onchange="tmSet(this)"></select></div>
-<p class="meta left">⏱️ Times are approximate: a check waits while another one runs. If your router ever cuts DogC off, space the checks out.</p>
+<p class="note">DogC lists the devices connected to your home network. Mark the ones you know as <b>trusted</b>: you'll be warned when a new, unknown one shows up.</p>
+<div class="sub" style="margin-top:0"><b>👂 Listening</b>
+<p class="meta left">Lists the devices that talk on the network, without asking anything. Always on, unless you pause it.</p>
+<div class="two" id="scListen"></div></div>
+<div class="sub"><b>🔍 Ask every address</b>
+<p class="meta left">Finds also the quiet devices: asks all 254 addresses, one a second (about 4 minutes). DogC does it by itself only the very first time.</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<div class="two" id="scArp"></div></div>
 <p class="meta left" id="lanAt">Loading…</p>
 <ul id="dev"></ul>
 <p></p>
 <button id="trustAll" hidden onclick="trustAll()">✓ Trust all unknown devices</button>
+<details class="help"><summary>❓ How does DogC find the devices?</summary>
+<p>Devices announce themselves all the time (when they ask your router for an address, look for each other, or announce their name): DogC <b>listens</b> and lists the ones heard in the last 30 minutes. It asks nothing, so your router can't take it for an attack. Some quiet devices only show up when DogC asks every address.</p>
+<p>The very first time DogC is on your Wi-Fi it asks every address once, to show you what is on your network. After that it only listens, unless you press <b>Start</b> under <i>Ask every address</i>.</p>
+</details>
 <details class="help"><summary>❓ How do I find out what a device is?</summary>
 <p>DogC asks names to your router, to Windows PCs and to Apple/Linux devices. Not every device answers, so some only show their maker or <i>Private MAC</i>.</p>
 <ol>
@@ -167,17 +175,18 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </details>
 
 <details class="sec" id="d-ports"><summary>🔌 Router Ports Vulnerability <span class="meta" id="portS"></span></summary>
-<p class="note">Your router can have "doors" (ports) open for services like its settings page or file sharing. Some are normal, some can be risky. DogC regularly checks the 60 most common ones and explains them in plain words.</p>
-<div class="row">Automatic quick check<input type="checkbox" data-k="ports" onchange="tog(this)"></div>
-<div class="row">Check every<select data-t="ports" onchange="tmSet(this)"></select></div>
-<div class="row">Speed<select data-t="pspd" onchange="tmSet(this)"></select></div>
+<p class="note">Your router can have "doors" (ports) open for services like its settings page or file sharing. Some are normal, some can be risky. DogC checks the 60 most common ones when you start it, and explains them in plain words.</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<div class="two" id="scPorts"></div>
+<div class="row" style="margin-top:8px">Speed<select data-t="pspd" onchange="tmSet(this)"></select></div>
 <p class="meta left">Slower is gentler on your router: at 5 ports a minute the 60 ports take about 12 minutes.</p>
 <div class="verdict" id="portV">Loading…</div>
 <ul id="portList"></ul>
 <p class="meta left" id="portAt" style="margin-top:8px"></p>
 <div class="sub">
-<div class="row"><b>🐢 Deep scan (all 65,535 ports)</b><input type="checkbox" data-k="deep" onchange="tog(this)"></div>
-<p>Slowly checks all the other ports in the background, only when DogC has nothing else to do. A full round takes <span id="deepDays">about 9 days</span>, then it starts again. Progress is kept even after a restart.</p>
+<b>🐢 Deep scan (all 65,535 ports)</b>
+<p>Slowly checks all the other ports in the background, only when DogC has nothing else to do. A full round takes <span id="deepDays">about 9 days</span>, then it stops. Pause keeps the progress, even after a restart.</p>
+<div class="two" id="scDeep"></div>
 <div class="row">Speed<select data-t="dspd" onchange="tmSet(this)"></select></div>
 <div class="bar" style="margin-bottom:6px"><i id="deepBar"></i></div>
 <p class="meta left" id="deepTxt"></p>
@@ -187,9 +196,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </details>
 
 <details class="sec" id="d-online"><summary>🌐 Online Ports Vulnerability <span class="meta" id="upS"></span></summary>
-<p class="note">Many apps and devices (game consoles, cameras, file sharing) ask your router to open a door from the internet by themselves, using UPnP. Anyone on the internet can then knock on that door. DogC regularly asks your router which doors are open and who opened them. It only reads: it never changes your router.<br><br>🔴 risky service (remote login, remote desktop, camera stream…) or a device you haven't trusted · ⚠️ worth a look. Works without Telegram too.</p>
-<div class="row">Automatic check<input type="checkbox" data-k="upnp" onchange="tog(this)"></div>
-<div class="row">Check every<select data-t="upnp" onchange="tmSet(this)"></select></div>
+<p class="note">Many apps and devices (game consoles, cameras, file sharing) ask your router to open a door from the internet by themselves, using UPnP. Anyone on the internet can then knock on that door. When you start the check, DogC asks your router which doors are open and who opened them. It only reads: it never changes your router.<br><br>🔴 risky service (remote login, remote desktop, camera stream…) or a device you haven't trusted · ⚠️ worth a look. Works without Telegram too.</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<div class="two" id="scUpnp" style="margin-bottom:10px"></div>
 <div class="verdict" id="upV">Loading…</div>
 <ul id="upList"></ul>
 <p class="meta left" id="upAt" style="margin-top:8px"></p>
@@ -350,9 +359,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </div>
 </details>
 <footer id="foot"><a class="shop" href="https://www.zapirio.com/esp32-shop/" target="_blank" rel="noopener"><span>&#128722;</span>Shop: ESP32 boards, gadgets and 3D-print files</a>
-<div class="soc"><a class="yt" href="https://www.youtube.com/@Zapirio" target="_blank" rel="noopener"><span>&#9654;</span>YouTube</a>
-<a class="tg" href="https://t.me/zapirio" target="_blank" rel="noopener"><span>&#9992;</span>Telegram</a>
-<a class="gh" href="https://github.com/Zapirio" target="_blank" rel="noopener"><span>&lt;/&gt;</span>GitHub</a>
+<div class="soc"><a class="tg" href="https://t.me/zapirio" target="_blank" rel="noopener"><span>&#9992;</span>Telegram</a>
 <a class="don" href="https://brev.link/donation" target="_blank" rel="noopener"><span>&#10084;</span>Donate</a></div>
 <div class="made">DogC &middot; open source (Apache 2.0) &middot; by Zapirio</div></footer>
 </div>
@@ -440,9 +447,10 @@ function render(){
   $('tgInfo').innerHTML=!S.tg?'':S.tgCert?'🔴 DogC could not verify that it is really talking to Telegram, so it did not send anything. Someone may be intercepting your connection: check the Man-in-the-middle Watchout.':
     S.tgQ?'⏳ '+S.tgQ+' message(s) waiting to be sent. DogC keeps trying, a bit less often while Telegram is unreachable.':'';
 
-  $('lanS').textContent=stat('arp',S.arp,S.arpAt);
-  $('upS').textContent=!S.upnp?'off':S.task=='upnp'?'checking…':S.upSt==0?'checking soon…':S.upSt==1?'✅ UPnP off':S.upSt==3?'⚠️ can\'t read the list':S.upRisk?'🔴 '+S.upRisk+' risky':S.upN?'⚠️ '+S.upN+' open':'✅ nothing open';
-  $('portS').textContent=stat('ports',S.ports,S.portAt)+(S.deep?' · 🐢 '+S.deepProg+'%':'');
+  $('lanS').textContent=S.arpAsking?'asking… '+(S.eta>=60?'~'+Math.ceil(S.eta/60)+' min left':S.prog+'%'):(S.arp?'👂 listening':'⏸️ paused')+(S.arpAsk?' · asked '+ago(S.arpAsk)+' ago':'');
+  renderScans();
+  $('upS').textContent=S.task=='upnp'?'checking…':S.upnpNow?'starting…':S.upSt==0?'not checked':S.upSt==1?'✅ UPnP off':S.upSt==3?'⚠️ can\'t read the list':S.upRisk?'🔴 '+S.upRisk+' risky':S.upN?'⚠️ '+S.upN+' open':'✅ nothing open';
+  $('portS').textContent=(S.task=='ports'?stat('ports',true,S.portAt):S.portsNow?'starting…':S.portAt?'checked '+ago(S.portAt)+' ago':'not checked')+(S.deep?' · 🐢 '+S.deepProg+'%':S.deepProg?' · 🐢 ⏸️ '+S.deepProg+'%':'');
   $('linkS').textContent=!S.links?'off':S.task=='links'?'checking… '+S.prog+'%':!S.linkN?'no links yet':S.linkDown?'🔴 '+S.linkDown+' down':S.linkWarn?'⚠️ '+S.linkWarn+' need attention':S.linkAt?'✅ all online':'starting soon…';
   $('bleBody').hidden=!S.radar;
   $('bleS').textContent=!S.radar?'off':S.task=='ble'?'👂 listening…':S.bleErr?'⚠️ Bluetooth unavailable':
@@ -488,7 +496,7 @@ function render(){
 }
 function renderLan(d){
   WL={};d.wl.forEach(w=>WL[w.mac.toUpperCase()]=w.name);
-  $('lanAt').textContent=d.at?'Last check '+ago(d.at)+' ago · '+d.dev.length+' devices'+(d.trunc?' (list truncated)':''):'Not scanned yet. The first scan starts in a few seconds.';
+  $('lanAt').textContent=d.at?'Updated '+ago(d.at)+' ago · '+d.dev.length+' devices'+(d.trunc?' (list truncated)':''):'Nothing yet: the first look starts in a few minutes.';
   let unk=d.dev.filter(x=>!x.ok).length;
   $('trustAll').hidden=unk<2;
   $('dev').innerHTML=d.dev.map(x=>{
@@ -503,19 +511,18 @@ function renderLan(d){
 function portItems(a){return a.map(p=>'<li><span class="i">'+ICON[p.lv]+'</span><span class="c"><b>'+p.p+' '+esc(p.n)+'</b><br><span class="meta left">'+esc(p.note)+'</span></span></li>').join('')}
 function renderOnline(d){
   let v=$('upV');
-  if(!S.upnp){v.className='verdict';v.textContent='Off. Turn on the automatic check to see what is open to the internet.';$('upList').innerHTML='';$('upAt').textContent='';return}
   let lv=d.st==2&&d.up.some(m=>m.r)?2:d.st==2&&d.up.length?1:d.st==3?1:0;
   v.className='verdict l'+lv;
-  v.textContent=d.st==0?'Not checked yet: the first check starts about a minute after DogC starts.':
+  v.textContent=d.st==0?'Not checked yet: press Start to see what is open to the internet.':
     d.st==1?'✅ UPnP is off on your router (or not supported): no app or device can open a door from the internet by itself.':
-    d.st==3?'⚠️ Your router has UPnP, but it didn\'t give the list of open doors'+(d.why?': '+d.why+'.':'.')+' DogC tries again regularly.':
+    d.st==3?'⚠️ Your router has UPnP, but it didn\'t give the list of open doors'+(d.why?': '+d.why+'.':'.')+' Try again later.':
     !d.up.length?'✅ UPnP is on, but nothing is open to the internet right now.':
     ICON[lv]+' '+d.up.length+' door'+(d.up.length>1?'s are':' is')+' open to the internet:';
   $('upList').innerHTML=d.up.map(m=>'<li><span class="i">'+(m.r?'🔴':'⚠️')+'</span><span class="c"><b>'+esc(m.d||'(no description)')+'</b><br><span class="meta left">'+esc(m.w)+' · '+m.p+' '+m.e+(m.i&&m.i!=m.e?' → '+m.i:'')+(m.on?'':' · disabled')+'</span></span></li>').join('');
   $('upAt').textContent=d.at?'Last check '+ago(d.at)+' ago':'';
 }
 function renderPorts(d){
-  if(!d.at){$('portV').className='verdict';$('portV').textContent='Not checked yet. The first check starts in a few seconds.';$('portList').innerHTML='';$('portAt').textContent=''}
+  if(!d.at){$('portV').className='verdict';$('portV').textContent='Not checked yet: press Start.';$('portList').innerHTML='';$('portAt').textContent=''}
   else{
     $('portV').className='verdict l'+d.lv;
     $('portV').textContent=ICON[d.lv]+' '+d.verdict;
@@ -524,7 +531,7 @@ function renderPorts(d){
   }
   let dp=d.deep,pr=Math.floor((dp.port-1)*100/65535);
   $('deepBar').style.width=pr+'%';
-  $('deepTxt').textContent=!S.deep?'Off. Turn it on to check all the other ports in the background.':
+  $('deepTxt').textContent=!S.deep&&dp.port<=1?'Not running.'+(dp.cycles?' Last round: '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):''):(S.deep?'':'⏸️ Paused · ')+
     'Port '+dp.port.toLocaleString()+' of 65,535 ('+pr+'%)'+(dp.cycles?' · '+dp.cycles+' full round'+(dp.cycles>1?'s':'')+' done, the last one found '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):'');
   $('deepList').innerHTML=dp.found.length?'<li class="meta">Found so far in this round:</li>'+portItems(dp.found):'';
 }
@@ -730,6 +737,26 @@ async function nasKeep(){if(confirm('Replace the lists on the NAS with this DogC
 async function nasUnpair(){if(confirm('Unpair the NAS? Logs not sent yet are deleted. The files already on the NAS stay there.'))nasOp({op:'unpair'})}
 async function dhProbe(){let r=await api('/api/dhcp/probe',{});if(!r.ok){alert(await r.text());return}$('dhRes').textContent='⏳ Listening for a few seconds…';setTimeout(poll,4500);setTimeout(poll,6500)}
 async function upClose(){$('upBan').hidden=true;await api('/api/upnp/dismiss',{});poll()}
+// The scans' buttons: listening is on by default; the checks that ask the router only on Start
+function scB(k,a,t){return '<button class="sec" style="flex:1;margin:6px 0 0" onclick="scan(\''+k+'\',\''+a+'\')">'+t+'</button>'}
+function renderScans(){
+  let pr=' ('+(S.eta>=60?'~'+Math.ceil(S.eta/60)+' min left':S.prog+'%')+')';
+  $('scListen').innerHTML=S.arp?scB('listen','pause','⏸️ Pause'):scB('listen','start','▶️ Start');
+  $('scArp').innerHTML=S.arpAsking?scB('arp','stop','⏹️ Stop'+pr):S.arpNow?scB('arp','stop','⏹️ Stop (starting…)'):scB('arp','start','▶️ Start');
+  $('scPorts').innerHTML=S.task=='ports'?scB('ports','stop','⏹️ Stop'+pr):S.portsNow?scB('ports','stop','⏹️ Stop (starting…)'):scB('ports','start','▶️ Start');
+  $('scUpnp').innerHTML=S.task=='upnp'?scB('upnp','stop','⏹️ Stop'):S.upnpNow?scB('upnp','stop','⏹️ Stop (starting…)'):scB('upnp','start','▶️ Start');
+  $('scDeep').innerHTML=(S.deep?scB('deep','pause','⏸️ Pause'):scB('deep','start',S.deepProg?'▶️ Resume':'▶️ Start'))+(S.deep||S.deepProg?scB('deep','restart','🔄 Restart'):'');
+}
+async function scan(k,a){
+  if((a=='start'||a=='restart')&&k!='listen'&&!confirm('⚠️ Before you start this scan\n\n'+
+    'This scan asks your router many questions. Some routers and modems take that for an attack and isolate DogC: it stays on, but it can no longer reach the home network or the internet.\n\n'+
+    'If that happens:\n'+
+    '1. restart your modem/router;\n'+
+    '2. restart DogC (unplug it and plug it back in).\n\n'+
+    'Until then this page (http://'+(S.host||'dogc')+'.local or http://'+S.ip+') won\'t open. DogC also turns on its own Wi-Fi '+(S.rsSsid||'')+': connect to it and open http://192.168.4.1/.'+
+    (a=='restart'?'\n\nThe deep scan starts again from port 1.':'')+
+    '\n\nStart the scan?'))return;
+  if(await post('/api/scan',{k:k,a:a}))poll()}
 async function wsClose(){$('wsBan').hidden=true;await api('/api/wsec/dismiss',{});poll()}
 function openFw(){let d=$('d-sys');d.open=true;$('fwBox').scrollIntoView({behavior:'smooth'})}
 function fwClose(){localStorage.fwShut=S.fwNew;$('fwBan').hidden=true}
