@@ -8,6 +8,8 @@ It's built for people who are not network experts: every check explains what it
 found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 
 - **Boards:** ESP32-C3 (DevKitM-1, SuperMini) and ESP32-S3 SuperMini, 4 MB flash.
+  👉 **[Get what you need](https://www.zapirio.com/esp32-shop/)**: the tested boards and the 3D-print files of the cases
+  · ❤️ **[Support the project](https://brev.link/donation)**
 - **Install:** from the browser, with the USB cable: **[zapirio.github.io/DogC](https://zapirio.github.io/DogC/)**
   (Chrome or Edge on a computer). Choose the board, press Install. The same page updates
   DogC (settings and lists stay), and brings back a board that doesn't start.
@@ -102,13 +104,16 @@ the dashboard and in the logs.
   Boards tell their owners; the web installer is redeployed.
 - `DEV_NOTES.txt`: ideas for the next versions (Telegram commands…) and decisions to keep.
 
-## Support the project
+## Tested hardware and support
 
-DogC is free and open source. If it is useful to you:
+DogC is free and open source.
 
-- 🛒 [Shop](https://www.zapirio.com/esp32-shop/): ESP32 boards, gadgets and the **3D-print files of the DogC cases**
-- ❤️ [Donate](https://brev.link/donation)
-- ▶️ [YouTube](https://www.youtube.com/@Zapirio) · ✈️ [Telegram](https://t.me/zapirio) · 🐙 [GitHub](https://github.com/Zapirio)
+👉 **[Get what you need](https://www.zapirio.com/esp32-shop/)**: the boards DogC is tested on, ESP32 gadgets
+and the **3D-print files of the DogC cases**. Buying from its links helps the project at no extra cost to you.
+
+❤️ **[Support the project](https://brev.link/donation)**: a donation keeps it going.
+
+Also on [YouTube](https://www.youtube.com/@Zapirio), [Telegram](https://t.me/zapirio) and [GitHub](https://github.com/Zapirio).
 
 The same links are at the bottom of the dashboard.
 
