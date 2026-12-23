@@ -490,13 +490,15 @@ function render(){
     (S.crash?'<br><span class="meta left">Automatic recoveries so far: '+S.crash+'. If this number keeps growing, check the power supply.</span>':'');
 
   // Reload the open section only when its data changed
-  let o=openId(),k={'d-lan':S.arpAt,'d-ports':S.portAt+'/'+S.deepProg,'d-links':S.linkAt+'/'+S.linkN,'d-online':[S.upnp,S.upSt,S.upN,S.upRisk,S.upAt,S.task=='upnp'].join('/'),'d-btc':Date.now(),'d-ble':S.bleAt+'/'+S.radar+'/'+S.bleErr,
+  let o=openId(),k={'d-lan':[S.arpAt,S.arpAsking,S.arpNow].join('/'),'d-ports':[S.portAt,S.deepProg,S.deep,S.task=='ports',S.portsNow].join('/'),'d-links':S.linkAt+'/'+S.linkN,'d-online':[S.upnp,S.upSt,S.upN,S.upRisk,S.upAt,S.task=='upnp',S.upnpNow].join('/'),'d-btc':Date.now(),'d-ble':S.bleAt+'/'+S.radar+'/'+S.bleErr,
     'd-adv':[S.trapHits,S.canHits,S.hMs,S.hBad,S.mitmA,S.mitmK,S.evilN,S.dnsSt,on].join('/')}[o];
   if(k!==undefined&&seen[o]!==k){seen[o]=k;loadSec(o)}
 }
 function renderLan(d){
   WL={};d.wl.forEach(w=>WL[w.mac.toUpperCase()]=w.name);
-  $('lanAt').textContent=d.at?'Updated '+ago(d.at)+' ago · '+d.dev.length+' devices'+(d.trunc?' (list truncated)':''):'Nothing yet: the first look starts in a few minutes.';
+  let lanBusy=S.arpAsking||S.arpNow;   // a check of every address is running (Start)
+  $('lanAt').textContent=(d.at?'Updated '+ago(d.at)+' ago · '+d.dev.length+' devices'+(d.trunc?' (list truncated)':''):lanBusy?'':'Nothing yet: the first look starts in a few minutes.')+
+    (lanBusy?(d.at?' · ':'')+'🔎 Checking every address of your network now…':'');
   let unk=d.dev.filter(x=>!x.ok).length;
   $('trustAll').hidden=unk<2;
   $('dev').innerHTML=d.dev.map(x=>{
@@ -512,26 +514,28 @@ function portItems(a){return a.map(p=>'<li><span class="i">'+ICON[p.lv]+'</span>
 function renderOnline(d){
   let v=$('upV');
   let lv=d.st==2&&d.up.some(m=>m.r)?2:d.st==2&&d.up.length?1:d.st==3?1:0;
-  v.className='verdict l'+lv;
-  v.textContent=d.st==0?'Not checked yet: press Start to see what is open to the internet.':
+  let upBusy=S.task=='upnp'||S.upnpNow;   // the check is running (Start)
+  v.className='verdict'+(upBusy&&d.st==0?'':' l'+lv);
+  v.textContent=d.st==0?(upBusy?'🔎 Checking: asking your router which ports are open to the internet…':'Not checked yet: press Start to see what is open to the internet.'):
     d.st==1?'✅ UPnP is off on your router (or not supported): no app or device can open a door from the internet by itself.':
     d.st==3?'⚠️ Your router has UPnP, but it didn\'t give the list of open doors'+(d.why?': '+d.why+'.':'.')+' Try again later.':
     !d.up.length?'✅ UPnP is on, but nothing is open to the internet right now.':
     ICON[lv]+' '+d.up.length+' door'+(d.up.length>1?'s are':' is')+' open to the internet:';
   $('upList').innerHTML=d.up.map(m=>'<li><span class="i">'+(m.r?'🔴':'⚠️')+'</span><span class="c"><b>'+esc(m.d||'(no description)')+'</b><br><span class="meta left">'+esc(m.w)+' · '+m.p+' '+m.e+(m.i&&m.i!=m.e?' → '+m.i:'')+(m.on?'':' · disabled')+'</span></span></li>').join('');
-  $('upAt').textContent=d.at?'Last check '+ago(d.at)+' ago':'';
+  $('upAt').textContent=(d.at?'Last check '+ago(d.at)+' ago':'')+(upBusy&&d.st?' · 🔎 checking again now…':'');
 }
 function renderPorts(d){
-  if(!d.at){$('portV').className='verdict';$('portV').textContent='Not checked yet: press Start.';$('portList').innerHTML='';$('portAt').textContent=''}
+  let portBusy=S.task=='ports'||S.portsNow;   // the check of the 60 common ports is running (Start)
+  if(!d.at){$('portV').className='verdict';$('portV').textContent=portBusy?'🔎 Checking the 60 most common ports of your router, slowly, one at a time…':'Not checked yet: press Start.';$('portList').innerHTML='';$('portAt').textContent=''}
   else{
     $('portV').className='verdict l'+d.lv;
     $('portV').textContent=ICON[d.lv]+' '+d.verdict;
     $('portList').innerHTML=portItems(d.ports);
-    $('portAt').textContent='Router '+d.ip+' · last check '+ago(d.at)+' ago · '+d.ports.length+' open of the 60 most common ports';
+    $('portAt').textContent='Router '+d.ip+' · last check '+ago(d.at)+' ago · '+d.ports.length+' open of the 60 most common ports'+(portBusy?' · 🔎 checking again now…':'');
   }
   let dp=d.deep,pr=Math.floor((dp.port-1)*100/65535);
   $('deepBar').style.width=pr+'%';
-  $('deepTxt').textContent=!S.deep&&dp.port<=1?'Not running.'+(dp.cycles?' Last round: '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):''):(S.deep?'':'⏸️ Paused · ')+
+  $('deepTxt').textContent=!S.deep&&dp.port<=1?'Not running.'+(dp.cycles?' Last round: '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):''):(S.deep?'🔎 Scanning · ':'⏸️ Paused · ')+
     'Port '+dp.port.toLocaleString()+' of 65,535 ('+pr+'%)'+(dp.cycles?' · '+dp.cycles+' full round'+(dp.cycles>1?'s':'')+' done, the last one found '+(dp.last?dp.last.split(',').length+' extra open port(s)':'nothing else open ✅'):'');
   $('deepList').innerHTML=dp.found.length?'<li class="meta">Found so far in this round:</li>'+portItems(dp.found):'';
 }
