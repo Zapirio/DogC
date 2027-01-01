@@ -30,6 +30,10 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
   the internet (then you also get a Telegram alert). No answer, and again none 10
   seconds later: the same hotspot comes on, so you can still reach the dashboard; it
   goes away as soon as everything answers again.
+- **Telegram commands:** send `/ip` to your bot for DogC's address (when the `.local`
+  name doesn't open), `/hotspot` for DogC's own Wi-Fi for 15 minutes (`/hotspot off`
+  to turn it off). DogC asks Telegram for them every 30 seconds over the internet, so
+  they work even when the router hides DogC from the home network.
 - **Light by design:** one task at a time, short steps, low RAM. Nothing to install
   on your router or your phone.
 - **Optional companion, compatible with QuasiPC** (the micro NAS running QuasiOS): it keeps the history and the backups,
@@ -56,7 +60,7 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 | 👯 **Evil Twin Detector** | Warns if a copy of your Wi-Fi name appears nearby, especially an open one. |
 | 🧭 **DNS Hijack Check** | Checks that a famous internet address still leads to the right place. |
 | 🌙 **Unknown Device at Night** | An untrusted device joining your Wi-Fi between midnight and 6 am is reported right away. |
-| 🚪 **Risky Services on Your Devices** | Once a day (by default), looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
+| 🚪 **Risky Services on Your Devices** | When you press Start, looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
 | 🎭 **Fake Router Check** | Checks that the network settings DogC receives still come from your router (rogue DHCP). Plus an experimental on-request scan for fake routers. |
 
 ### Online
@@ -76,9 +80,9 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 
 **Gentle on your router.** Some routers cut off a device that asks them a lot, so the
 checks that ask the router (all the network addresses, router ports, deep scan, online
-ports) run only when you press **Start**, and can be stopped. The other periodic checks
+ports, risky services on your devices) run only when you press **Start**, and can be stopped. The other periodic checks
 have their own "every…" setting in the dashboard (links, Bitcoin at most once every 10
-minutes, Evil Twin, man-in-the-middle, DNS, risky services), and the port checks their
+minutes, Evil Twin, man-in-the-middle, DNS), and the port checks their
 speed in ports a minute. Each check itself runs as fast as it safely
 can; if your router is touchy and cuts DogC off, space the checks out without touching
 the code. Times are approximate: a check waits while another one runs.

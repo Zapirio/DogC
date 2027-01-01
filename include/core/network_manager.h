@@ -39,6 +39,13 @@ public:
     bool   noInternet() const { return _netDown; }
     bool   routerCutOff() const { return _gwDown; }   // Internet yes, router no: cut off the home network?
     bool   fromHotspot(IPAddress ip) const;
+    // The hotspot on request (Telegram /hotspot): on for `ms` even with the Wi-Fi and the
+    // internet working (when the router hides DogC from home); a phone still on it keeps
+    // it up to 30 more minutes. hotspotOff() ends it (the usual rules apply again).
+    void   hotspotFor(uint32_t ms);
+    void   hotspotOff();
+    bool   hotspotHeld() const;
+    uint32_t hotspotLeftSec() const;
     String targetSsid() const { return _targetSsid; }
     String whyNot() const;            // Why the Wi-Fi refused DogC, in plain words ("" = no idea yet)
     static void leaveForRestart();    // Says goodbye to the router before a planned restart
@@ -70,6 +77,7 @@ private:
     bool    _staPaused = false;       // Home Wi-Fi tries stopped while a phone uses the hotspot
     unsigned long _downSince = 0;     // Home Wi-Fi missing since (0 = connected)
     unsigned long _upSince = 0;       // Connected since (0 = not connected)
+    unsigned long _holdUntil = 0;     // Hotspot asked for (Telegram): kept on until then (0 = no)
     bool _rescueForNet = false;       // The hotspot is on because of the internet (for the log)
     bool _netDown = false;
     bool _gwDown = false;             // Internet works but the router doesn't answer DogC            // The last internet checks failed (hotspot on for that)

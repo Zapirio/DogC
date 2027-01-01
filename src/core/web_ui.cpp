@@ -240,6 +240,14 @@ void WebUIManager::begin(SystemConfig* cfg) {
         else if (k == "ports" && start)  Scheduler.requestPortsNow();
         else if (k == "ports" && halt)   Scheduler.stop(SystemState::TASK_PORT_SCAN);
         else if (k == "upnp" && start)   UpnpWatchModule::runNow();
+        else if (k == "lanp" && start) {
+            if (!ArpScannerModule::getDeviceCount()) { _server.send(400, "text/plain", "DogC doesn't know your devices yet: wait for Network Devices to list them (or start its check)."); return; }
+            LanWatchModule::runNow();
+        }
+        else if (k == "lanp" && halt) {
+            LanWatchModule::cancelRunNow();
+            Scheduler.stop(SystemState::TASK_LAN_PORTS);
+        }
         else if (k == "upnp" && halt) {
             UpnpWatchModule::cancelRunNow();
             Scheduler.stop(SystemState::TASK_UPNP_CHECK);
@@ -756,6 +764,7 @@ void WebUIManager::handleApiStatus() {
     // Risky services on the home devices, untrusted device at night
     b(F(",\"lanp\":"), _cfg->lanPortsEnabled);
     json += F(",\"lanpAt\":"); json += LanWatchModule::getLastCheckSec();
+    json += F(",\"lanpNow\":"); json += LanWatchModule::runNowPending() ? "true" : "false";
     json += F(",\"lanpN\":");  json += LanWatchModule::foundCount();
     json += F(",\"lanpD\":");  json += LanWatchModule::dangerCount();
     b(F(",\"night\":"), _cfg->nightWatchEnabled);

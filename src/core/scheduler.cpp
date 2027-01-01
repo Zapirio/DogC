@@ -68,6 +68,15 @@ void TaskScheduler::loop() {
                 }
                 TelegramQueue.postpone(RETRY_LOW_HEAP_MS);
             }
+            // 1b. Commands from the Telegram chat (/ip, /hotspot): a short look every 30 s
+            if (uplink && TelegramQueue.pollDue()) {
+                if (tlsMemoryOk()) {
+                    _taskStartMs = now;
+                    _state = SystemState::TASK_TG_POLL;
+                    return;
+                }
+                TelegramQueue.pollLater(RETRY_LOW_HEAP_MS);
+            }
 
 #if FEATURE_CRYPTO_WATCH
             // 2. Bitcoin watch: time-critical, only useful with Telegram alerts.
@@ -169,6 +178,12 @@ void TaskScheduler::loop() {
 
             // 10. Light idle work (one step of the deep port scan)
             if (_cbIdleStep) _cbIdleStep();
+            break;
+
+        case SystemState::TASK_TG_POLL:
+            TelegramQueue.pollCommands();
+            _tasksRun++;
+            enterCooldown(COOLDOWN_TLS_MS);
             break;
 
         case SystemState::TASK_TELEGRAM:
@@ -328,6 +343,7 @@ String TaskScheduler::getStateName() const {
         case SystemState::UNCONFIGURED_SETUP: return "Initial Setup";
         case SystemState::IDLE:               return "Guarding";
         case SystemState::TASK_TELEGRAM:      return "Sending Telegram Alert";
+        case SystemState::TASK_TG_POLL:       return "Guarding";
         case SystemState::TASK_ARP_SCAN:      return "Scanning Network Devices";
         case SystemState::TASK_PORT_SCAN:     return "Checking Router Ports";
         case SystemState::TASK_CRYPTO_CHECK:  return "Checking Bitcoin Wallets";

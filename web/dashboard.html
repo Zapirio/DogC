@@ -99,6 +99,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <p class="note">Get alerts on your phone the moment something happens. Bitcoin Watch, the Bluetooth watch and the instant alerts in Advanced Security need Telegram: they are useful only if you're warned right away. Everything else works without it.<br><br>🛡️ Alerts are never lost: if your internet goes down they wait safely (even through a restart) and arrive later with the time they happened. Danger alerts ring your phone, "all good" messages arrive silently.</p>
 <label class="opt"><input type="checkbox" data-k="checkin" onchange="tog(this)"><div><b>📅 Daily check-in</b><em id="cChk"></em><span>A short, silent "still guarding" message every morning, plus one when DogC restarts. If it ever stops arriving, you know DogC may be off or disconnected.</span></div></label>
 <p id="tgInfo" class="meta left"></p>
+<div class="sub"><p><b>💬 Commands</b> <span class="meta">send them to your bot</span></p>
+<p class="meta left"><code>/ip</code> DogC's address on your network, for when the .local name doesn't open.<br><code>/hotspot</code> DogC's own Wi-Fi for 15 minutes, to open this page even when the router hides DogC from home (<code>/hotspot off</code> turns it off).<br>They work as long as DogC reaches the internet, even if the router cut it off the home network. DogC reads them every 30 seconds.</p></div>
 <p>Create a bot with <b>@BotFather</b> (send <code>/newbot</code>), paste its token below, then send the code shown here to your bot.</p>
 <input id="tok" placeholder="123456789:ABCdef..." autocomplete="off">
 <button onclick="pair()">🔗 Pair bot</button>
@@ -249,7 +251,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <label class="opt"><input type="checkbox" data-k="dns" onchange="tog(this)"><div><b>🧭 DNS Hijack Check</b><em id="cDns"></em><span>Checks that a famous internet address still leads to the right place. If not, your router may be sending you to fake websites.</span></div></label>
 <label class="opt"><input type="checkbox" data-k="night" onchange="tog(this)"><div><b>🌙 Unknown Device at Night</b><em id="cNight"></em><span>Between midnight and 6 in the morning, a device you haven't trusted that joins your Wi-Fi is a strong warning sign. DogC tells you right away (at most once a night per device). Trust your own devices in Network Devices to keep it quiet.</span></div></label>
 <p class="grp">🔍 <b>Checks</b> <span class="meta">also work without Telegram: results here and in the logs</span></p>
-<label class="opt"><input type="checkbox" data-k="lanp" onchange="tog(this)"><div><b>🚪 Risky Services on Your Devices</b><em id="cLanp"></em><span>Regularly (once a day by default) DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too.</span></div></label>
+<div class="sub"><p><b>🚪 Risky Services on Your Devices</b> <em id="cLanp"></em></p>
+<p class="meta left">When you press Start, DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too. It never runs by itself: many knocks in a row can make the modem isolate DogC.</p>
+<div class="two" id="scLanp"></div></div>
 <label class="opt"><input type="checkbox" data-k="dhcp" onchange="tog(this)"><div><b>🎭 Fake Router Check</b><em id="cDhcp"></em><span>When a device joins your Wi-Fi, it asks "who gives me an address?" and your router answers. A fake device can answer first and pretend to be your router (rogue DHCP), to read and redirect the traffic. DogC checks who answered it, which router and which DNS it was given, and warns you if they change. It only looks, it sends nothing. If you replace your router, turn this off and on.</span></div></label>
 <div class="sub" id="dhBox" hidden><p><b>🔍 Look for fake routers now</b> <span class="meta">🧪 experimental</span></p>
 <p class="meta left">DogC asks the network "who gives me an address?", like a phone joining your Wi-Fi, and listens for a few seconds to who answers. It takes no address and changes nothing. It's still being tested: if DogC loses its Wi-Fi connection right after, don't use it again and let us know.</p>
@@ -258,7 +262,6 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="row">👯 Evil Twin: look around every<select data-t="evil" onchange="tmSet(this)"></select></div>
 <div class="row">🕵️ Man-in-the-middle: check every<select data-t="mitm" onchange="tmSet(this)"></select></div>
 <div class="row">🧭 DNS hijack: check every<select data-t="dns" onchange="tmSet(this)"></select></div>
-<div class="row">🚪 Risky services: check every<select data-t="lanp" onchange="tmSet(this)"></select></div>
 <p class="meta left">⏱️ Times are approximate: a check waits while another one runs. If your router ever cuts DogC off, space the checks out.</p>
 </div>
 <div class="sub" id="advBox" hidden><ul id="advInfo"></ul></div>
@@ -341,11 +344,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="sub" id="fwBox">
 <p><b>⬆️ Update</b></p>
 <p id="fwNow" class="meta left">…</p>
-<div class="two"><button class="sec" id="fwChk" onclick="fwCheck()">🔍 Check now</button><a class="btn" id="fwIns" href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">⬆️ Open the installer</a></div>
-<details class="help"><summary>❓ How do I update?</summary>
-<p>DogC looks for a new version on GitHub once a day and tells you here (and on Telegram).</p>
-<p>To install it: plug DogC into a computer with a USB cable, open <a href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">zapirio.github.io/DogC</a> in Chrome or Edge, choose the board and press <b>Install</b> (leave "Erase" off). About a minute: settings, Wi-Fi and lists stay, then DogC is back on its Wi-Fi. The same page brings back a board that doesn't start.</p>
-</details>
+<div class="two"><a class="btn" id="fwIns" href="https://zapirio.github.io/DogC/" target="_blank" rel="noopener">⬆️ Update</a><a class="btn sec" href="https://brev.link/donation" target="_blank" rel="noopener">❤️ Donate</a></div>
+<p class="meta left">Plug DogC into a computer with the USB cable, press Update and then Install, in Chrome or Edge. About a minute: settings, Wi-Fi and lists stay.</p>
 </div>
 <div class="sub" id="netBox">
 <p><b>🌐 Internet &amp; router check</b></p>
@@ -465,13 +465,13 @@ function render(){
     cMitm:!S.mitm?'':S.mitmA?'🔴 router changed!':S.mitmK?'✅ watching':'learning…',
     cEvil:!S.evil?'':S.evilN?'⚠️ '+S.evilN+' suspicious':'✅ clear',
     cDns:!S.dns?'':S.dnsSt==1?'🔴 suspicious':S.dnsSt==0?'✅ clean':'checking…',
-    cLanp:!S.lanp?'':S.task=='lanp'?'checking… '+S.prog+'%':!S.lanpAt?'checking soon…':S.lanpD?'🔴 '+S.lanpD+' device'+(S.lanpD>1?'s':''):S.lanpN?'⚠️ '+S.lanpN+' device'+(S.lanpN>1?'s':''):'✅ nothing open',
+    cLanp:S.task=='lanp'?'checking… '+S.prog+'%':S.lanpNow?'starting…':!S.lanpAt?'not checked yet':S.lanpD?'🔴 '+S.lanpD+' device'+(S.lanpD>1?'s':''):S.lanpN?'⚠️ '+S.lanpN+' device'+(S.lanpN>1?'s':''):'✅ nothing open',
     cDhcp:!S.dhcp?'':S.dhSt==2?'🔴 settings changed!':S.dhSt==1?'✅ as learned':'learning…',
     cNight:!S.night?'':!S.tg?'':!S.clock?'waiting for the clock…':'✅ watching 00:00–06:00',
   };
   for(let id in chips)$(id).textContent=chips[id];
-  let on=['trap','canary','health','mitm','evil','dns','lanp','night','dhcp'].filter(k=>S[k]).length;
-  let bad=(S.trap&&S.trapHits)||(S.canary&&S.canHits)||S.hBad||S.mitmA||S.evilN||S.dnsSt==1||(S.lanp&&S.lanpD)||(S.dhcp&&S.dhSt==2);
+  let on=['trap','canary','health','mitm','evil','dns','night','dhcp'].filter(k=>S[k]).length;
+  let bad=(S.trap&&S.trapHits)||(S.canary&&S.canHits)||S.hBad||S.mitmA||S.evilN||S.dnsSt==1||S.lanpD||(S.dhcp&&S.dhSt==2);
   $('advS').textContent=!S.tg?'🔒 some need Telegram'+(on?' · '+(bad?'🔴 check now':'✅ '+on+' on'):''):!on?'all off':bad?'🔴 check now':'✅ '+on+' on'+', all clear';
   $('advBox').hidden=!on;
   $('dhBox').hidden=!S.dhcp;
@@ -563,7 +563,7 @@ function renderAdv(d){
   if(S.mitm)r.push('<li><span class="i">🕵️</span><span class="c"><b>Router MAC</b>: '+esc(d.gwMac)+'</span></li>');
   if(S.evil)r.push('<li><span class="i">👯</span><span class="c"><b>Your access points</b>: '+(d.known?d.known+' learned':'learning…')+(d.rogue.length?'<br><span class="meta left">Suspicious: '+d.rogue.map(esc).join('<br>')+'</span>':'')+'</span></li>');
   if(S.dhcp&&S.dhInfo)r.push('<li><span class="i">🎭</span><span class="c"><b>Network settings</b>: '+esc(S.dhInfo)+(S.dhSt==2?' <b>🔴 not as learned</b>':'')+'</span></li>');
-  if(S.lanp)r.push('<li><span class="i">🚪</span><span class="c"><b>Your devices</b>: '+(!S.lanpAt?'not checked yet':S.lanpN?S.lanpN+' with a risky service open: see Network Devices':'no risky service open ✅')+
+  if(S.lanpAt)r.push('<li><span class="i">🚪</span><span class="c"><b>Your devices</b>: '+(!S.lanpAt?'not checked yet':S.lanpN?S.lanpN+' with a risky service open: see Network Devices':'no risky service open ✅')+
     (S.lanpAt?'<br><span class="meta left">checked '+ago(S.lanpAt)+' ago</span>':'')+'</span></li>');
   if(S.dns&&d.dnsInfo)r.push('<li><span class="i">🧭</span><span class="c"><b>DNS</b>: '+esc(d.dnsInfo)+'</span></li>');
   $('advInfo').innerHTML=r.join('');
@@ -748,23 +748,24 @@ function renderScans(){
   $('scListen').innerHTML=S.arp?scB('listen','pause','⏸️ Pause'):scB('listen','start','▶️ Start');
   $('scArp').innerHTML=S.arpAsking?scB('arp','stop','⏹️ Stop'+pr):S.arpNow?scB('arp','stop','⏹️ Stop (starting…)'):scB('arp','start','▶️ Start');
   $('scPorts').innerHTML=S.task=='ports'?scB('ports','stop','⏹️ Stop'+pr):S.portsNow?scB('ports','stop','⏹️ Stop (starting…)'):scB('ports','start','▶️ Start');
+  $('scLanp').innerHTML=S.task=='lanp'?scB('lanp','stop','⏹️ Stop'+pr):S.lanpNow?scB('lanp','stop','⏹️ Stop (starting…)'):scB('lanp','start','▶️ Start');
   $('scUpnp').innerHTML=S.task=='upnp'?scB('upnp','stop','⏹️ Stop'):S.upnpNow?scB('upnp','stop','⏹️ Stop (starting…)'):scB('upnp','start','▶️ Start');
   $('scDeep').innerHTML=(S.deep?scB('deep','pause','⏸️ Pause'):scB('deep','start',S.deepProg?'▶️ Resume':'▶️ Start'))+(S.deep||S.deepProg?scB('deep','restart','🔄 Restart'):'');
 }
 async function scan(k,a){
   if((a=='start'||a=='restart')&&k!='listen'&&!confirm('⚠️ Before you start this scan\n\n'+
-    'This scan asks your router many questions. Some routers and modems take that for an attack and isolate DogC: it stays on, but it can no longer reach the home network or the internet.\n\n'+
+    'This scan asks '+(k=='lanp'?'your devices':'your router')+' many questions. Some routers and modems take that for an attack and isolate DogC: it stays on, but it can no longer reach the home network or the internet.\n\n'+
     'If that happens:\n'+
     '1. restart your modem/router;\n'+
     '2. restart DogC (unplug it and plug it back in).\n\n'+
-    'Until then this page (http://'+(S.host||'dogc')+'.local or http://'+S.ip+') won\'t open. DogC also turns on its own Wi-Fi '+(S.rsSsid||'')+': connect to it and open http://192.168.4.1/.'+
+    'Until then this page (http://'+(S.host||'dogc')+'.local or http://'+S.ip+') won\'t open. DogC also turns on its own Wi-Fi '+(S.rsSsid||'')+': connect to it and open http://192.168.4.1/. With Telegram, send /ip or /hotspot to your bot.'+
     (a=='restart'?'\n\nThe deep scan starts again from port 1.':'')+
     '\n\nStart the scan?'))return;
   if(await post('/api/scan',{k:k,a:a}))poll()}
 async function wsClose(){$('wsBan').hidden=true;await api('/api/wsec/dismiss',{});poll()}
 function openFw(){let d=$('d-sys');d.open=true;$('fwBox').scrollIntoView({behavior:'smooth'})}
 function fwClose(){localStorage.fwShut=S.fwNew;$('fwBan').hidden=true}
-let fwWait=0;
+let fwWait=0,fwAsked=0;
 async function fwLoad(){
   try{
     let f=await (await api('/api/fw/state')).json();
@@ -777,6 +778,7 @@ async function fwLoad(){
     $('fwNow').innerHTML=t;
     $('fwIns').className='btn'+(f.newer?'':' sec');
     if(f.checking&&fwWait<10){fwWait++;setTimeout(fwLoad,2000)}else fwWait=0;
+    if(f.checkedAgo<0&&!f.checking&&!fwAsked){fwAsked=1;fwCheck()}   // never looked: ask GitHub now
   }catch(e){}
 }
 async function fwCheck(){if(await post('/api/fw/check',{})){$('fwNow').innerHTML+=' ⏳ Asking GitHub…';fwWait=0;setTimeout(fwLoad,2500)}}

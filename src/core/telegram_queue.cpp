@@ -1,3 +1,4 @@
+#include <vector>
 #include "core/telegram_queue.h"
 #include "core/nas_link.h"
 #include "core/json_util.h"
@@ -7,6 +8,7 @@
 TelegramQueueManager TelegramQueue;
 
 static const char TG_API_BASE[] = "https://api.telegram.org/bot";
+static int tgGet(const String& url, String& body);
 static const char QUEUE_PATH[]  = "/tgq.bin";
 static const char QUEUE_TMP[]   = "/tgq.tmp";
 
@@ -395,6 +397,95 @@ void TelegramQueueManager::processNext() {
     unsigned long wait = TG_RETRY_MIN_MS << min<uint8_t>(_failCount - 1, 4);
     retryLater(min(wait, TG_RETRY_MAX_MS));
     Serial.printf("[TG] Send failed (%d), retry in %lus\n", code, min(wait, TG_RETRY_MAX_MS) / 1000);
+}
+
+// ============================================================================
+// COMMANDS FROM THE CHAT
+// ============================================================================
+static const unsigned long TG_POLL_MS = 30000UL;
+static const uint32_t HOTSPOT_MS = 15UL * 60000UL;
+
+bool TelegramQueueManager::pollDue() const {
+    return isConfigured() && (long)(millis() - _nextPollMs) >= 0;
+}
+
+String TelegramQueueManager::commandReply(const String& cmdIn) {
+    String cmd = cmdIn;
+    cmd.toLowerCase();
+    int at = cmd.indexOf('@');                         // "/ip@MyDogBot" in a group
+    if (at > 0) { int sp = cmd.indexOf(' '); cmd = cmd.substring(0, at) + (sp > at ? cmd.substring(sp) : String()); }
+    cmd.trim();
+    String name = NetManager.localName();
+    if (cmd == "/ip") {
+        if (!NetManager.isUplinkConnected()) return "📶 DogC is not on its Wi-Fi right now.";
+        String r = "📍 *DogC's address*\n\n`http://" + WiFi.localIP().toString() + "`\n";
+        if (name.length()) r += "or http://" + escapeMarkdown(name) + ".local";
+        if (name != MDNS_HOSTNAME) r += String(name.length() ? " or " : "or ") + "http://" MDNS_HOSTNAME ".local";
+        r += "\n\nWi-Fi: " + escapeMarkdown(WiFi.SSID()) + " (" + String(WiFi.RSSI()) + " dBm), router " + WiFi.gatewayIP().toString();
+        if (NetManager.routerCutOff()) r += "\n\n⚠️ Your router doesn't answer DogC: it may have cut it off the home network. Send /hotspot to reach the dashboard.";
+        else r += "\n\nIf the .local name doesn't open, use the number. Still nothing? Send /hotspot.";
+        return r;
+    }
+    if (cmd == "/hotspot" || cmd == "/hotspot on") {
+        NetManager.hotspotFor(HOTSPOT_MS);
+        String ssid = NetManager.rescueSsid();
+        return "📡 *DogC's hotspot is on* for 15 minutes\n\nJoin the Wi-Fi *" + escapeMarkdown(ssid) + "*" +
+               (NetManager.rescueHomePass() ? " (its password is the one of your home Wi-Fi)" : " (password *" FACTORY_AP_PASS "*)") +
+               ", then open http://192.168.4.1/\n\nDogC stays on your home Wi-Fi meanwhile. /hotspot off turns it off.";
+    }
+    if (cmd == "/hotspot off") {
+        NetManager.hotspotOff();
+        return NetManager.rescueActive() ? String("📡 Hotspot kept on: DogC can't reach your home network or the internet right now, so it's the only way in.")
+                                         : String("📡 Hotspot off.");
+    }
+    if (cmd == "/help" || cmd == "/start") {
+        return "🐶 *DogC commands*\n\n/ip - DogC's address on your network\n/hotspot - DogC's own Wi-Fi for 15 minutes, to open the dashboard "
+               "even when the router hides DogC\n/hotspot off - turn it off";
+    }
+    return "";
+}
+
+void TelegramQueueManager::pollCommands() {
+    _nextPollMs = millis() + TG_POLL_MS;
+    if (!NetManager.isUplinkConnected() || !tlsMemoryOk()) return;
+    if (!_offsetLoaded) { _offset = Storage.loadUInt("tg_off", 0); _offsetLoaded = true; }
+    String body;
+    int code = tgGet(String(TG_API_BASE) + _botToken + "/getUpdates?limit=5&timeout=0&allowed_updates=%5B%22message%22%5D" +
+                     (_offset ? "&offset=" + String(_offset) : String()), body);
+    if (code == 409) { _nextPollMs = millis() + 3600000UL; return; }   // A webhook: the bot belongs to another service
+    if (code != 200) return;
+    uint32_t next = _offset;
+    time_t now = clockSynced() ? time(nullptr) : 0;
+    std::vector<String> replies;
+    for (int p = 0; (p = body.indexOf("\"update_id\":", p)) >= 0;) {
+        p += 12;
+        uint32_t id = strtoul(body.c_str() + p, nullptr, 10);
+        if (id + 1 > next) next = id + 1;
+        int end = body.indexOf("\"update_id\":", p);
+        String u = body.substring(p, end < 0 ? body.length() : end);
+        int c = u.indexOf("\"chat\":{\"id\":");
+        int t = u.indexOf("\"text\":\"");
+        if (c < 0 || t < 0) continue;
+        String chat = u.substring(c + 13, u.indexOf(',', c + 13));
+        chat.trim();
+        if (chat != _chatId) continue;                  // Only the paired chat
+        int d = u.indexOf("\"date\":");
+        uint32_t when = d >= 0 ? strtoul(u.c_str() + d + 7, nullptr, 10) : 0;
+        if (now && when && (uint32_t)now - when > 900) continue;   // Older than 15 min (DogC was off): not now
+        String text = u.substring(t + 8, u.indexOf('"', t + 8));
+        if (!text.startsWith("/")) continue;
+        String r = commandReply(text);
+        if (r.length()) { replies.push_back(r); ActivityLog.add("TG", true, "Command " + text.substring(0, 20)); }
+    }
+    body = String();
+    if (next != _offset) {
+        _offset = next;
+        Storage.saveUInt("tg_off", _offset);         // Kept: after a restart the next call confirms them to Telegram
+    }
+    for (auto& r : replies) {
+        int sc = sendText(r, true, true, nullptr);
+        if (sc == 400) sendText(r, true, false, nullptr);
+    }
 }
 
 // ============================================================================

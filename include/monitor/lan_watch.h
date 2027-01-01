@@ -23,7 +23,10 @@ public:
     static void begin(SystemConfig* cfg);
 
     // --- Risky services (scheduler task) ---
-    static bool isDue();
+    static bool isDue();          // Only after Start (runNow): automatic rounds got DogC blocked by modems
+    static void runNow()        { _runNow = true; }
+    static bool runNowPending() { return _runNow; }
+    static void cancelRunNow()  { _runNow = false; }
     static bool runStep();
     static void abort();
     static uint8_t  progress();
@@ -44,4 +47,5 @@ public:
 private:
     static SystemConfig* _cfg;
     static uint32_t _lastSec;
+    static bool _runNow;
 };

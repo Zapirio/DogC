@@ -397,7 +397,38 @@ void DogNetworkManager::startRescue() {
     ActivityLog.add("WIFI", false, "Can't reach " + _targetSsid + ": hotspot " + _rescueSsid + " on");   // (80 characters at most)
 }
 
+void DogNetworkManager::hotspotFor(uint32_t ms) {
+    _holdUntil = (millis() + ms) | 1;
+    if (_rescue) return;
+    Serial.printf("[NET] Hotspot asked for (%lu min)\n", (unsigned long)(ms / 60000UL));
+    WiFi.mode(WIFI_AP_STA);
+    _rescueHome = _wifiOk && _targetPass.length() >= 8;
+    _rescueSsid = _rescueHome ? RESCUE_HOME_SSID : FACTORY_AP_SSID;
+    startAccessPoint(_rescueSsid, _rescueHome ? _targetPass : String(FACTORY_AP_PASS), true);
+    _rescue = true;
+    ActivityLog.add("WIFI", true, "Hotspot " + _rescueSsid + " on, asked on Telegram");
+}
+
+bool DogNetworkManager::hotspotHeld() const {
+    if (!_holdUntil) return false;
+    long left = (long)(_holdUntil - millis());
+    if (left > 0) return true;
+    return _rescue && WiFi.softAPgetStationNum() > 0 && left > -1800000L;   // A phone on it: up to 30 min more
+}
+
+uint32_t DogNetworkManager::hotspotLeftSec() const {
+    long left = (long)(_holdUntil - millis());
+    return _holdUntil && left > 0 ? (uint32_t)left / 1000UL : 0;
+}
+
+void DogNetworkManager::hotspotOff() {
+    _holdUntil = 0;
+    if (_rescue && WiFi.status() == WL_CONNECTED && !_netDown && !_gwDown) stopRescue();
+}
+
 void DogNetworkManager::stopRescue() {
+    if (hotspotHeld()) return;                       // Asked for on Telegram: kept until its time is up
+    _holdUntil = 0;
     Serial.println(_rescueForNet ? F("[NET] Connection back: rescue hotspot off") : F("[NET] Wi-Fi back: rescue hotspot off"));
     _dnsServer.stop();
     WiFi.softAPdisconnect(true);

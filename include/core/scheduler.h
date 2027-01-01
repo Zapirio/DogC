@@ -18,6 +18,7 @@ enum class SystemState : uint8_t {
     TASK_ADVANCED_SCAN,
     TASK_UPNP_CHECK,
     TASK_LAN_PORTS,
+    TASK_TG_POLL,
     COOLDOWN
 };
 

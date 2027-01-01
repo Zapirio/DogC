@@ -9,6 +9,7 @@
 
 SystemConfig* LanWatchModule::_cfg = nullptr;
 uint32_t LanWatchModule::_lastSec = 0;
+bool LanWatchModule::_runNow = false;
 
 // ---------------------------------------------------------------------------
 // The ports. Left out on purpose: SMB, SSH, RTSP cameras (often legit at home).
@@ -23,7 +24,6 @@ static const RiskyPort PORTS[LANP_PORTS] = {
     {5900, LVL_WARN,   "VNC",            "remote screen control: fine if you use it"},
     {1883, LVL_WARN,   "MQTT",           "smart-home messages without encryption: fine for a home server you set up"},
 };
-static const uint32_t LANP_FIRST_MS   = 1800000UL;    // First run 30 min after start (the network scan ran by then)
 static const uint16_t LANP_TIMEOUT_MS = 250;
 static const uint8_t  LANP_SEEN_MAX   = 64;
 
@@ -74,13 +74,11 @@ uint32_t LanWatchModule::etaSec() {
 }
 
 bool LanWatchModule::isDue() {
-    if (!_cfg || !_cfg->lanPortsEnabled || ArpScannerModule::getLastScanSec() == 0) return false;
-    uint32_t now = millis();
-    if (!s_ranOnce) return now >= LANP_FIRST_MS;
-    return now - s_lastRunMs >= Timing::ms(Timing::LANP);
+    return _runNow && ArpScannerModule::getDeviceCount() > 0;   // Start pressed, and the devices are known
 }
 
 void LanWatchModule::abort() {
+    _runNow = false;                                      // Stopped, or no memory now: press Start again
     delete[] s_t;
     s_t = nullptr;
     s_tN = 0;
@@ -185,6 +183,7 @@ static void finishCheck() {
 bool LanWatchModule::runStep() {
     if (!NetManager.isUplinkConnected()) { abort(); return true; }
     if (!s_running) {
+        _runNow = false;
         s_ranOnce = true;
         s_lastRunMs = millis();
         // The devices of the last network scan, without DogC and the router

@@ -32,7 +32,7 @@ label.chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0}label.chk in
 pre{background:#0b0d11;border-radius:10px;padding:10px;max-height:220px;overflow:auto;font-size:.8em;white-space:pre-wrap;margin:8px 0 0}
 details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
 #foot{text-align:center;margin-top:20px}#foot a{display:inline-block;margin:4px 6px;text-decoration:none}
-.shop{background:var(--acc);color:#04121c!important;font-weight:600;padding:9px 16px;border-radius:10px}
+a.don{display:flex;align-items:center;justify-content:center;flex:1;background:var(--line);color:var(--txt);border-radius:10px;padding:10px 16px;text-decoration:none;font-weight:600}
 </style>
 </head>
 <body><div class="wrap">
@@ -44,18 +44,14 @@ details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
 <div class="card"><div class="big">Latest version</div><div id="rel" class="mut">Loading...</div></div>
 
 <div class="card">
- <div class="big">1. Choose the board</div>
+ <div class="big">Your board</div>
  <select id="board"></select>
  <p class="mut small" id="bhelp"></p>
-</div>
-
-<div class="card">
- <div class="big">2. Connect it</div>
- <p class="mut small">Plug the board into this computer with a data USB cable (some cables only charge) and close any serial monitor that uses it.
-  Press <b>Install</b> and choose its port: <i>USB JTAG/serial debug unit</i> for the SuperMini boards, <i>USB-SERIAL CH340</i>, <i>CP210x</i> or similar for the others.</p>
- <label class="chk"><input type="checkbox" id="erase"><span>Erase the board first <span class="mut small">(settings, Wi-Fi, lists and logs: DogC starts as new. Use it for a board that had another firmware or doesn't start.)</span></span></label>
- <div class="btns"><button class="pri" id="bins" onclick="doInstall()">Install</button></div>
- <p class="mut small">Already have DogC? This updates it: settings, Wi-Fi and lists stay. DogC tells you when a new version is out (<i>System › Update</i> in its dashboard, and on Telegram).</p>
+ <p class="mut small">Plug it into this computer with a data USB cable, press the button and choose its port
+  (<i>USB JTAG/serial debug unit</i> for the SuperMini boards, <i>USB-SERIAL CH340</i>, <i>CP210x</i> or similar for the others).
+  Already have DogC? Settings, Wi-Fi and lists stay.</p>
+ <div class="btns"><button class="pri" id="bins" style="flex:2;font-size:1.1em;padding:14px" onclick="doInstall()">⬆️ Install / Update</button>
+  <a class="don" href="https://brev.link/donation" target="_blank" rel="noopener">❤️ Donate</a></div>
 </div>
 
 <div class="card hide" id="workc">
@@ -65,11 +61,13 @@ details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
  <p class="small wrn msg" id="wwarn">Don't unplug the board and don't close this page.</p>
 </div>
 
-<div class="card small">
+<details class="card small"><summary>Other options</summary>
+ <label class="chk"><input type="checkbox" id="erase"><span>Erase the board first <span class="mut small">(settings, Wi-Fi, lists and logs: DogC starts as new. Use it for a board that had another firmware or doesn't start.)</span></span></label>
  <details><summary>Log</summary><pre id="log"></pre></details>
  <details><summary>It doesn't connect?</summary>
   <ul>
-   <li>Hold the board's <b>BOOT</b> button, press and release <b>RESET</b> (or plug the cable in while holding BOOT), release BOOT, then press Install again.</li>
+   <li>Close any serial monitor that uses the board.</li>
+   <li>Hold the board's <b>BOOT</b> button, press and release <b>RESET</b> (or plug the cable in while holding BOOT), release BOOT, then press the button again.</li>
    <li>On Windows a CH340 board may need its driver (search "CH340 driver").</li>
    <li>With <b>esptool</b> instead: every release has a <code>dogc-usb-&lt;board&gt;.zip</code> with the files and their addresses (README.txt inside).</li>
   </ul>
@@ -77,12 +75,7 @@ details summary{cursor:pointer;color:var(--mut)}a{color:var(--acc)}
  <p class="mut">DogC is open source (Apache 2.0): <a href="https://github.com/Zapirio/DogC">github.com/Zapirio/DogC</a>.
   Flashing uses <a href="https://github.com/espressif/esptool-js">esptool-js</a> by Espressif (Apache 2.0).
   Use DogC only on networks you own or are allowed to check.</p>
-</div>
-<footer id="foot">
- <a class="shop" href="https://www.zapirio.com/esp32-shop/" target="_blank" rel="noopener">🛒 Shop: ESP32 boards, gadgets and 3D-print files</a><br>
- <a href="https://t.me/zapirio" target="_blank" rel="noopener">✈ Telegram</a>
- <a href="https://brev.link/donation" target="_blank" rel="noopener">❤ Donate</a>
-</footer>
+</details>
 </div>
 
 <script type="module">

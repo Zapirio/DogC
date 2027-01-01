@@ -34,6 +34,13 @@ public:
     void postpone(unsigned long ms);     // e.g. not enough RAM right now
     void processNext();                  // Sends one batch (blocking, TLS)
 
+    // Commands from the chat (/ip, /hotspot, /help): DogC asks Telegram every 30 s for new
+    // messages. It goes out to the internet, so it works even when the router hides DogC
+    // from the home network. Only the paired chat is answered.
+    bool pollDue() const;
+    void pollLater(unsigned long ms) { _nextPollMs = millis() + ms; }
+    void pollCommands();                 // Blocking (TLS, a few seconds)
+
     bool hasPending() const { return _count > 0; }
     uint8_t pendingCount() const { return _count; }
     bool isConfigured() const { return _botToken.length() > 0 && _chatId.length() > 0; }
@@ -71,6 +78,10 @@ private:
     unsigned long _nextAttemptMs = 0;
     int      _tzMin = 0;
     bool     _certFail = false;
+    unsigned long _nextPollMs = 60000UL;   // First look a minute after the start
+    uint32_t _offset = 0;                  // Next update_id to read (Telegram forgets the ones before)
+    bool     _offsetLoaded = false;
+    String   commandReply(const String& cmd);
 
     void scanQueue();
     bool makeRoom(AlertLevel newLevel, uint16_t needed);
