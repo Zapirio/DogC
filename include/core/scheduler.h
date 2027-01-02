@@ -31,7 +31,7 @@ typedef void (*AbortFn)();    // Stops a task cleanly (resets its internal state
 
 // Cooperative scheduler: ONE task at a time, chosen by priority.
 //  - Each task runs in short steps; between steps the web server and the
-//    event-driven monitors (honeypot, canary, DoS) keep running.
+//    event-driven monitors (decoys, router overload) keep running.
 //  - Waiting Telegram alerts go first, and are also delivered between the steps
 //    of a long task (they never wait for a whole link check to finish).
 //  - Bitcoin watch is time-critical: it can pause a long task (network scan, ports,

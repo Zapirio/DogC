@@ -81,7 +81,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <body>
 <div class="wrap">
 <header><h1>🐶 <span id="name">DogC</span></h1><span class="badge" id="badge">Connecting…</span></header>
-<div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Vulnerability. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
+<div class="ban" id="upBan" hidden><p><b>🔓 UPnP is on in your router</b><span>Apps and devices can open doors from the internet by themselves. See them in Online Ports Checker. If you don't need it, turn UPnP off in the router (some game consoles and video calls work better with it on).</span></p><button title="Close" aria-label="Close" onclick="upClose()">✕</button></div>
 <div class="ban" id="fwBan" hidden><p><b>🆕 A new DogC is out: <span id="fwBanV"></span></b><span>Install it with the USB cable: see <a href="#" onclick="openFw();return false">System › Update</a>. About a minute, settings and lists stay.</span></p><button title="Close" aria-label="Close" onclick="fwClose()">✕</button></div>
 <div class="ban" id="rsBan" hidden><p><b>📶 DogC can't reach its Wi-Fi</b><span>It tries <b id="rsSsid"></b> again by itself<span id="rsWhy"></span>. If that Wi-Fi changed (new name or password, another router), choose the right one in <a href="#" onclick="openWifi();return false">System › Wi-Fi</a>.</span></p><button title="Close" aria-label="Close" onclick="rsClose()">✕</button></div>
 <div class="ban" id="nnBan" hidden><p><b id="nnT">🌐 DogC has no internet</b><span><span id="nnTxt">It is on its Wi-Fi, but can't reach the internet: Telegram alerts wait and arrive later.</span> <span id="nnHs"></span>It checks again by itself every few minutes (<a href="#" onclick="openSys();return false">System › Internet &amp; router check</a>). <span id="nnDo">Look at your router or your internet line.</span></span></p><button title="Close" aria-label="Close" onclick="nnClose()">✕</button></div>
@@ -114,14 +114,14 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <div class="two" id="scListen"></div></div>
 <div class="sub"><b>🔍 Ask every address</b>
 <p class="meta left">Finds also the quiet devices: asks all 254 addresses, one a second (about 4 minutes). DogC does it by itself only the very first time.</p>
-<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers don't like that and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
 <div class="two" id="scArp"></div></div>
 <p class="meta left" id="lanAt">Loading…</p>
 <ul id="dev"></ul>
 <p></p>
 <button id="trustAll" hidden onclick="trustAll()">✓ Trust all unknown devices</button>
 <details class="help"><summary>❓ How does DogC find the devices?</summary>
-<p>Devices announce themselves all the time (when they ask your router for an address, look for each other, or announce their name): DogC <b>listens</b> and lists the ones heard in the last 30 minutes. It asks nothing, so your router can't take it for an attack. Some quiet devices only show up when DogC asks every address.</p>
+<p>Devices announce themselves all the time (when they ask your router for an address, look for each other, or announce their name): DogC <b>listens</b> and lists the ones heard in the last 30 minutes. It asks nothing, so it doesn't bother your router. Some quiet devices only show up when DogC asks every address.</p>
 <p>The very first time DogC is on your Wi-Fi it asks every address once, to show you what is on your network. After that it only listens, unless you press <b>Start</b> under <i>Ask every address</i>.</p>
 </details>
 <details class="help"><summary>❓ How do I find out what a device is?</summary>
@@ -176,9 +176,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </div>
 </details>
 
-<details class="sec" id="d-ports"><summary>🔌 Router Ports Vulnerability <span class="meta" id="portS"></span></summary>
+<details class="sec" id="d-ports"><summary>🔌 Router Ports Checker <span class="meta" id="portS"></span></summary>
 <p class="note">Your router can have "doors" (ports) open for services like its settings page or file sharing. Some are normal, some can be risky. DogC checks the 60 most common ones when you start it, and explains them in plain words.</p>
-<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers don't like that and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
 <div class="two" id="scPorts"></div>
 <div class="row" style="margin-top:8px">Speed<select data-t="pspd" onchange="tmSet(this)"></select></div>
 <p class="meta left">Slower is gentler on your router: at 5 ports a minute the 60 ports take about 12 minutes.</p>
@@ -197,9 +197,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 <p class="meta left" style="margin-top:10px">These checks run inside your home: they show what your router offers to your own devices, not necessarily what is visible from the internet.</p>
 </details>
 
-<details class="sec" id="d-online"><summary>🌐 Online Ports Vulnerability <span class="meta" id="upS"></span></summary>
+<details class="sec" id="d-online"><summary>🌐 Online Ports Checker <span class="meta" id="upS"></span></summary>
 <p class="note">Many apps and devices (game consoles, cameras, file sharing) ask your router to open a door from the internet by themselves, using UPnP. Anyone on the internet can then knock on that door. When you start the check, DogC asks your router which doors are open and who opened them. It only reads: it never changes your router.<br><br>🔴 risky service (remote login, remote desktop, camera stream…) or a device you haven't trusted · ⚠️ worth a look. Works without Telegram too.</p>
-<p class="meta left">⚠️ It asks your router many questions: some routers take that for an attack and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
+<p class="meta left">⚠️ It asks your router many questions: some routers don't like that and isolate DogC. If DogC's page stops opening, restart your modem/router, then DogC (unplug it and plug it back in).</p>
 <div class="two" id="scUpnp" style="margin-bottom:10px"></div>
 <div class="verdict" id="upV">Loading…</div>
 <ul id="upList"></ul>
@@ -240,28 +240,28 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px}
 </details>
 
 <details class="sec" id="d-adv"><summary>🧪 Advanced Security <span class="meta" id="advS"></span></summary>
-<p class="note">Extra protections that look for signs of an attack on your home network. Turn on the ones you want. The instant alerts warn you on Telegram the moment something looks wrong; the checks show their results here.</p>
+<p class="note">Extra protections that look for signs that something is wrong on your home network. Turn on the ones you want. The instant alerts warn you on Telegram the moment something looks wrong; the checks show their results here.</p>
 <p class="lock tgOnly">🔒 The instant alerts need Telegram: set it up first. The checks at the bottom work anyway.</p>
 <p class="grp">🚨 <b>Instant alerts</b> <span class="meta">need Telegram</span></p>
-<label class="opt"><input type="checkbox" data-k="trap" onchange="tog(this)"><div><b>🍯 Honeypot Trap</b><em id="cTrap"></em><span>Sets up two fake, old and "vulnerable" services on DogC: a remote login (Telnet) and a file server (FTP). Nobody in a normal home uses them, so if anyone touches them it's almost surely a hacked device or an intruder. You'll see who it was and what they typed. Network scanner apps (like Fing) trigger it too.</span></div></label>
-<label class="opt"><input type="checkbox" data-k="canary" onchange="tog(this)"><div><b>🐤 Canary Login Page</b><em id="cCan"></em><span>A fake "device administration" login page, hidden on DogC. Nobody at home has a reason to open it. If an intruder finds it and tries to log in, they only get a dull error page, while you get an alert with who it was and the username and password they tried.</span></div></label>
-<label class="opt"><input type="checkbox" data-k="health" onchange="tog(this)"><div><b>🌊 DoS Attack Detection</b><em id="cDos"></em><span>Keeps an eye on how your router responds. If it stops answering or gets very slow for a while, you get an alert: it can be a flood (DoS) attack, an overloaded network or an outage. If the connection drops completely, the alert arrives as soon as it's back.</span></div></label>
-<label class="opt"><input type="checkbox" data-k="mitm" onchange="tog(this)"><div><b>🕵️ Man-in-the-middle Watchout</b><em id="cMitm"></em><span>Remembers your router and warns you if it suddenly answers from a different device: a sign someone may be intercepting your traffic (ARP poisoning). If you replace your router, turn this off and on.</span></div></label>
-<label class="opt"><input type="checkbox" data-k="evil" onchange="tog(this)"><div><b>👯 Evil Twin Detector</b><em id="cEvil"></em><span>Warns you if a copy of your Wi-Fi name appears nearby, especially an open one: a trap to steal your Wi-Fi password. Your own router, mesh points and extenders are learned when you turn this on.</span></div></label>
-<label class="opt"><input type="checkbox" data-k="dns" onchange="tog(this)"><div><b>🧭 DNS Hijack Check</b><em id="cDns"></em><span>Checks that a famous internet address still leads to the right place. If not, your router may be sending you to fake websites.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="trap" onchange="tog(this)"><div><b>🍯 Decoy Services</b><em id="cTrap"></em><span>Sets up two pretend, old-looking services on DogC: a remote login (Telnet) and a file server (FTP). Nobody in a normal home uses them, so if anyone touches them it's almost surely a compromised device or an uninvited visitor. You'll see who it was and what they typed. Network scanner apps (like Fing) trigger it too.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="canary" onchange="tog(this)"><div><b>🐤 Decoy Login Page</b><em id="cCan"></em><span>A pretend "device administration" login page, hidden on DogC. Nobody at home has a reason to open it. If an uninvited visitor finds it and tries to log in, they only get a dull error page, while you get an alert with who it was and the username and password they tried.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="health" onchange="tog(this)"><div><b>🌊 Router Overload Checker</b><em id="cDos"></em><span>Keeps an eye on how your router responds. If it stops answering or gets very slow for a while, you get an alert: it can be far too much traffic (by mistake or on purpose), an overloaded network or an outage. If the connection drops completely, the alert arrives as soon as it's back.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="mitm" onchange="tog(this)"><div><b>🕵️ Router Identity Guardian</b><em id="cMitm"></em><span>Remembers your router and warns you if it suddenly answers from a different device: a sign someone may be standing between you and your router to read your traffic. If you replace your router, turn this off and on.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="evil" onchange="tog(this)"><div><b>👯 Wi-Fi Lookalike Checker</b><em id="cEvil"></em><span>Warns you if a copy of your Wi-Fi name appears nearby, especially an open one: made to get your Wi-Fi password. Your own router, mesh points and extenders are learned when you turn this on.</span></div></label>
+<label class="opt"><input type="checkbox" data-k="dns" onchange="tog(this)"><div><b>🧭 Website Address Checker</b><em id="cDns"></em><span>Checks that a famous internet address still leads to the right place. If not, your router may be sending you to fake websites.</span></div></label>
 <label class="opt"><input type="checkbox" data-k="night" onchange="tog(this)"><div><b>🌙 Unknown Device at Night</b><em id="cNight"></em><span>Between midnight and 6 in the morning, a device you haven't trusted that joins your Wi-Fi is a strong warning sign. DogC tells you right away (at most once a night per device). Trust your own devices in Network Devices to keep it quiet.</span></div></label>
 <p class="grp">🔍 <b>Checks</b> <span class="meta">also work without Telegram: results here and in the logs</span></p>
 <div class="sub"><p><b>🚪 Risky Services on Your Devices</b> <em id="cLanp"></em></p>
-<p class="meta left">When you press Start, DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (typical ways in for malware), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too. It never runs by itself: many knocks in a row can make the modem isolate DogC.</p>
+<p class="meta left">When you press Start, DogC knocks on a few doors of every device at home that should normally be closed: Telnet and network ADB (often left open by mistake, and misused by unwanted software), and remote desktop, VNC, FTP and MQTT (fine if you use them). Anything open is shown next to the device in Network Devices. Works without Telegram too. It never runs by itself: many knocks in a row can make the modem isolate DogC.</p>
 <div class="two" id="scLanp"></div></div>
-<label class="opt"><input type="checkbox" data-k="dhcp" onchange="tog(this)"><div><b>🎭 Fake Router Check</b><em id="cDhcp"></em><span>When a device joins your Wi-Fi, it asks "who gives me an address?" and your router answers. A fake device can answer first and pretend to be your router (rogue DHCP), to read and redirect the traffic. DogC checks who answered it, which router and which DNS it was given, and warns you if they change. It only looks, it sends nothing. If you replace your router, turn this off and on.</span></div></label>
-<div class="sub" id="dhBox" hidden><p><b>🔍 Look for fake routers now</b> <span class="meta">🧪 experimental</span></p>
+<label class="opt"><input type="checkbox" data-k="dhcp" onchange="tog(this)"><div><b>🎭 Second Router Checker</b><em id="cDhcp"></em><span>When a device joins your Wi-Fi, it asks "who gives me an address?" and your router answers. Another device can answer first and pretend to be your router, to read and redirect the traffic. DogC checks who answered it, which router and which DNS it was given, and warns you if they change. It only looks, it sends nothing. If you replace your router, turn this off and on.</span></div></label>
+<div class="sub" id="dhBox" hidden><p><b>🔍 Look for a second router now</b> <span class="meta">🧪 experimental</span></p>
 <p class="meta left">DogC asks the network "who gives me an address?", like a phone joining your Wi-Fi, and listens for a few seconds to who answers. It takes no address and changes nothing. It's still being tested: if DogC loses its Wi-Fi connection right after, don't use it again and let us know.</p>
 <button class="sec" onclick="dhProbe()">🔍 Check now</button><p id="dhRes" style="margin-top:8px"></p></div>
 <div class="sub"><p><b>⏱️ How often</b> <span class="meta">for the checks that are on</span></p>
-<div class="row">👯 Evil Twin: look around every<select data-t="evil" onchange="tmSet(this)"></select></div>
-<div class="row">🕵️ Man-in-the-middle: check every<select data-t="mitm" onchange="tmSet(this)"></select></div>
-<div class="row">🧭 DNS hijack: check every<select data-t="dns" onchange="tmSet(this)"></select></div>
+<div class="row">👯 Wi-Fi lookalikes: look around every<select data-t="evil" onchange="tmSet(this)"></select></div>
+<div class="row">🕵️ Router identity: check every<select data-t="mitm" onchange="tmSet(this)"></select></div>
+<div class="row">🧭 Website addresses: check every<select data-t="dns" onchange="tmSet(this)"></select></div>
 <p class="meta left">⏱️ Times are approximate: a check waits while another one runs. If your router ever cuts DogC off, space the checks out.</p>
 </div>
 <div class="sub" id="advBox" hidden><ul id="advInfo"></ul></div>
@@ -444,7 +444,7 @@ function render(){
   let lock='🔒 needs Telegram';
   $('tgS').textContent=!S.tg?'not set up':S.tgCert?'🔴 identity check failed':S.tgQ?'⏳ '+S.tgQ+' waiting':'✅ active';
   $('cChk').textContent=S.checkin&&S.tg?'✅ on':'';
-  $('tgInfo').innerHTML=!S.tg?'':S.tgCert?'🔴 DogC could not verify that it is really talking to Telegram, so it did not send anything. Someone may be intercepting your connection: check the Man-in-the-middle Watchout.':
+  $('tgInfo').innerHTML=!S.tg?'':S.tgCert?'🔴 DogC could not verify that it is really talking to Telegram, so it did not send anything. Someone may be intercepting your connection: check the Router Identity Guardian.':
     S.tgQ?'⏳ '+S.tgQ+' message(s) waiting to be sent. DogC keeps trying, a bit less often while Telegram is unreachable.':'';
 
   $('lanS').textContent=S.arpAsking?'asking… '+(S.eta>=60?'~'+Math.ceil(S.eta/60)+' min left':S.prog+'%'):(S.arp?'👂 listening':'⏸️ paused')+(S.arpAsk?' · asked '+ago(S.arpAsk)+' ago':'');
@@ -459,8 +459,8 @@ function render(){
 
   // Advanced Security checklist
   let chips={
-    cTrap:!S.trap?'':!S.trapOn?'arming…':S.trapHits?'🔴 '+S.trapHits+' hit'+(S.trapHits>1?'s':''):'✅ armed',
-    cCan:!S.canary?'':!S.canOn?'arming…':S.canHits?'🔴 '+S.canHits+' hit'+(S.canHits>1?'s':''):'✅ armed',
+    cTrap:!S.trap?'':!S.trapOn?'starting…':S.trapHits?'🔴 '+S.trapHits+' hit'+(S.trapHits>1?'s':''):'✅ on',
+    cCan:!S.canary?'':!S.canOn?'starting…':S.canHits?'🔴 '+S.canHits+' hit'+(S.canHits>1?'s':''):'✅ on',
     cDos:!S.health?'':!S.hOn?'starting…':S.hBad?'🔴 router struggling':S.hMs>=0?'✅ '+S.hMs+' ms':'measuring…',
     cMitm:!S.mitm?'':S.mitmA?'🔴 router changed!':S.mitmK?'✅ watching':'learning…',
     cEvil:!S.evil?'':S.evilN?'⚠️ '+S.evilN+' suspicious':'✅ clear',
@@ -551,12 +551,12 @@ function renderBtc(d){
 function renderAdv(d){
   let r=[];
   if(S.trap){
-    r.push('<li><span class="i">🍯</span><span class="c"><b>Honeypot</b>: '+(d.recent.length?d.hits+' hit(s) since boot':'nobody has touched it 👍')+'</span></li>');
-    d.recent.forEach(h=>r.push('<li><span class="i">🔴</span><span class="t">'+ago(h.t)+'</span><span class="c">'+esc(h.ip)+' on the fake '+esc(h.svc)+(h.user?' · tried <code>'+esc(h.user)+'</code>':'')+'</span></li>'));
+    r.push('<li><span class="i">🍯</span><span class="c"><b>Decoy services</b>: '+(d.recent.length?d.hits+' hit(s) since boot':'nobody has touched it 👍')+'</span></li>');
+    d.recent.forEach(h=>r.push('<li><span class="i">🔴</span><span class="t">'+ago(h.t)+'</span><span class="c">'+esc(h.ip)+' on the decoy '+esc(h.svc)+(h.user?' · tried <code>'+esc(h.user)+'</code>':'')+'</span></li>'));
   }
   if(S.canary){
-    r.push('<li><span class="i">🐤</span><span class="c"><b>Canary</b>: '+(d.canRecent.length?d.canHits+' hit(s) since boot':'nobody has found it 👍')+
-      '<br><span class="meta left">Want to test it? Open <a href="http://'+esc(S.ip)+':8080" target="_blank" rel="noopener">http://'+esc(S.ip)+':8080</a>: it\'s the fake login page an intruder would see. Opening it sends you a test alert.</span></span></li>');
+    r.push('<li><span class="i">🐤</span><span class="c"><b>Decoy login page</b>: '+(d.canRecent.length?d.canHits+' hit(s) since boot':'nobody has found it 👍')+
+      '<br><span class="meta left">Want to test it? Open <a href="http://'+esc(S.ip)+':8080" target="_blank" rel="noopener">http://'+esc(S.ip)+':8080</a>: it\'s the decoy login page a visitor would see. Opening it sends you a test alert.</span></span></li>');
     d.canRecent.forEach(h=>r.push('<li><span class="i">🔴</span><span class="t">'+ago(h.t)+'</span><span class="c">'+esc(h.ip)+(h.user?' tried to log in as <code>'+esc(h.user)+'</code>':' opened the page')+'</span></li>'));
   }
   if(S.health)r.push('<li><span class="i">🌊</span><span class="c"><b>Router response</b>: '+(S.hMs>=0?S.hMs+' ms':'none')+(S.hBase>=0?' (normally '+S.hBase+' ms)':'')+' · lost: '+S.hLoss+'%</span></li>');
@@ -754,7 +754,7 @@ function renderScans(){
 }
 async function scan(k,a){
   if((a=='start'||a=='restart')&&k!='listen'&&!confirm('⚠️ Before you start this scan\n\n'+
-    'This scan asks '+(k=='lanp'?'your devices':'your router')+' many questions. Some routers and modems take that for an attack and isolate DogC: it stays on, but it can no longer reach the home network or the internet.\n\n'+
+    'This scan asks '+(k=='lanp'?'your devices':'your router')+' many questions. Some routers and modems don\'t like that and isolate DogC: it stays on, but it can no longer reach the home network or the internet.\n\n'+
     'If that happens:\n'+
     '1. restart your modem/router;\n'+
     '2. restart DogC (unplug it and plug it back in).\n\n'+

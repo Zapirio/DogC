@@ -4,7 +4,7 @@
 //        (cross-signed by Go Daddy Root Certificate Authority - G2).
 // Either certificate alone verifies the chain, so alerts keep working when GoDaddy
 // stops sending the cross-signature. Both valid until 2037-12-31.
-// Verifying Telegram's identity stops a man-in-the-middle from stealing the bot token.
+// Verifying Telegram's identity keeps the bot token from anyone in between.
 
 static const char TELEGRAM_CA_PEM[] =
 // Go Daddy Root Certificate Authority - G2 (SHA-256 45:14:0B:32:...:8E:DA)

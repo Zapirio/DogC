@@ -21,9 +21,9 @@ enum Id : uint8_t {
     LANP,       // Risky services on the home devices: hours between rounds
     LINKS,      // Link checking: minutes between rounds
     BTC,        // Bitcoin watch: minutes between checks (at least 10)
-    EVIL,       // Evil Twin: minutes between Wi-Fi scans
-    MITM,       // Man-in-the-middle: seconds between checks
-    DNS,        // DNS hijack: minutes between checks
+    WIFI_COPY,       // Wi-Fi lookalikes: minutes between Wi-Fi scans
+    ROUTER_ID,       // Router identity: seconds between checks
+    DNS,        // DNS check: minutes between checks
     NET,        // Internet check for the rescue hotspot: minutes between checks (0 = off)
     COUNT
 };

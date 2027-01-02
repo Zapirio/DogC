@@ -19,7 +19,7 @@ private:
     WebServer _server{80};
     SystemConfig* _cfg = nullptr;
 
-    // Login brute-force protection, per address: someone guessing from one device
+    // Login protection against guessing, per address: someone guessing from one device
     // can't lock the owner out of the dashboard on another one
     struct LoginGuard { uint32_t ip; uint8_t fails; uint32_t lockedAt, lastAt, alertAt; };
     static const uint8_t LOGIN_GUARDS = 6;

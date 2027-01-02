@@ -183,7 +183,7 @@ static std::string jval(const char* key) {
 }
 static long jnum(const char* key) { return atol(jval(key).c_str()); }
 
-static const char* DEV = "Cyber-Dog-Home";          // What deviceName() makes of "Cyber Dog Home"
+static const char* DEV = "Happy-Dog-Home";          // What deviceName() makes of "Happy Dog Home"
 static std::string devDir() { return std::string("/.sys/devices/") + DEV; }
 static std::string nasFile(const char* name) { return nasSd.text(devDir() + "/files/" + name); }
 static bool nasHas(const char* name) { return nasSd.files.count(devDir() + "/files/" + name) > 0; }

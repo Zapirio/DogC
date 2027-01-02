@@ -106,7 +106,7 @@ void BitcoinWatchModule::onListChanged() {
 
 // One GET to the configured server.
 //  - mempool.space: its certificate is verified against the built-in root store
-//    (a man-in-the-middle could otherwise fake balances and hide a theft)
+//    (someone in between could otherwise show wrong balances)
 //  - own node: plain HTTP, or HTTPS with a self-signed certificate that can't be
 //    verified (the node is inside your home)
 #define MBEDTLS_X509_VERIFY_FAILED (-0x2700)
@@ -254,7 +254,7 @@ bool BitcoinWatchModule::runStep() {
             ActivityLog.alert("BTC", "Can't verify mempool.space: someone may be intercepting your connection", LVL_DANGER);
             TelegramQueue.enqueue("🔴 *Bitcoin watch: can't verify mempool.space*\n\n"
                                   "The server didn't prove its identity, so DogC ignored its answers "
-                                  "(someone could fake your balance to hide a theft). It may be an attack on your network.", LVL_DANGER);
+                                  "(someone could show you a wrong balance to hide missing coins). Someone may be tampering with your network.", LVL_DANGER);
         } else if (r == FETCH_BAD_DATA) {
             ActivityLog.add("BTC", false, "Unexpected answer from the server for " + label);
         }

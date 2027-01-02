@@ -147,12 +147,12 @@ SystemConfig StorageManager::loadConfig() {
     cfg.bleRadarEnabled = _prefs.getBool("mod_radar", false);
     cfg.repeaterMode  = _prefs.getBool("repeater", false);
     cfg.deepScanEnabled = _prefs.getBool("mod_deep", false);
-    cfg.trapEnabled     = _prefs.getBool("mod_trap", false);
-    cfg.canaryEnabled   = _prefs.getBool("mod_canary", false);
+    cfg.decoyEnabled     = _prefs.getBool("mod_trap", false);
+    cfg.decoyLoginEnabled   = _prefs.getBool("mod_canary", false);
     cfg.checkinEnabled  = _prefs.getBool("mod_checkin", false);   // Switched on when Telegram is paired
     cfg.healthEnabled   = _prefs.getBool("mod_health", false);
-    cfg.evilTwinEnabled = _prefs.getBool("mod_evil", false);
-    cfg.mitmEnabled     = _prefs.getBool("mod_mitm", false);
+    cfg.wifiCopyEnabled = _prefs.getBool("mod_evil", false);
+    cfg.routerIdEnabled     = _prefs.getBool("mod_mitm", false);
     cfg.dnsCheckEnabled = _prefs.getBool("mod_dns", false);
     cfg.upnpEnabled     = _prefs.getBool("mod_upnp", true);
     cfg.lanPortsEnabled = _prefs.getBool("mod_lanp", true);
@@ -166,8 +166,8 @@ SystemConfig StorageManager::loadConfig() {
     // Features that only send Telegram messages can't be on without Telegram (an old
     // default may still be saved as "on"): they show as off until Telegram is paired
     if (cfg.tgBotToken.length() == 0 || cfg.tgChatId.length() == 0) {
-        cfg.cryptoEnabled = cfg.bleEnabled = cfg.trapEnabled = cfg.canaryEnabled = false;
-        cfg.healthEnabled = cfg.evilTwinEnabled = cfg.mitmEnabled = cfg.dnsCheckEnabled = false;
+        cfg.cryptoEnabled = cfg.bleEnabled = cfg.decoyEnabled = cfg.decoyLoginEnabled = false;
+        cfg.healthEnabled = cfg.wifiCopyEnabled = cfg.routerIdEnabled = cfg.dnsCheckEnabled = false;
         cfg.nightWatchEnabled = cfg.checkinEnabled = false;
     }
     return cfg;
@@ -233,12 +233,12 @@ bool StorageManager::saveModuleFlags(const SystemConfig& cfg) {
     _prefs.putBool("mod_radar", cfg.bleRadarEnabled);
     _prefs.putBool("repeater", cfg.repeaterMode);
     _prefs.putBool("mod_deep", cfg.deepScanEnabled);
-    _prefs.putBool("mod_trap", cfg.trapEnabled);
-    _prefs.putBool("mod_canary", cfg.canaryEnabled);
+    _prefs.putBool("mod_trap", cfg.decoyEnabled);
+    _prefs.putBool("mod_canary", cfg.decoyLoginEnabled);
     _prefs.putBool("mod_checkin", cfg.checkinEnabled);
     _prefs.putBool("mod_health", cfg.healthEnabled);
-    _prefs.putBool("mod_evil", cfg.evilTwinEnabled);
-    _prefs.putBool("mod_mitm", cfg.mitmEnabled);
+    _prefs.putBool("mod_evil", cfg.wifiCopyEnabled);
+    _prefs.putBool("mod_mitm", cfg.routerIdEnabled);
     _prefs.putBool("mod_dns", cfg.dnsCheckEnabled);
     _prefs.putBool("mod_upnp", cfg.upnpEnabled);
     _prefs.putBool("mod_lanp", cfg.lanPortsEnabled);

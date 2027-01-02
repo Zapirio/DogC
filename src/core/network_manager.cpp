@@ -372,7 +372,7 @@ void DogNetworkManager::checkInternet(unsigned long now) {
     _rescueForNet = true;
 }
 
-// Before a planned restart: tells the router DogC is leaving (a deauth), so it doesn't
+// Before a planned restart: tells the router DogC is leaving, so it doesn't
 // keep a stale entry for DogC and ignore it for a while when it comes back
 void DogNetworkManager::leaveForRestart() {
     if (WiFi.status() == WL_CONNECTED || WiFi.isConnected()) {

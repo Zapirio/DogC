@@ -7,7 +7,7 @@
 
 struct SystemConfig {
     bool   isConfigured = true;
-    String dogName  = "Cyber Dog Home";
+    String dogName  = "Happy Dog Home";
     String wifiSsid = "home";
     String wifiPass = "secret";
 };

@@ -33,7 +33,7 @@ void TaskScheduler::begin(SystemConfig* cfg) {
     }
 
     // First runs are staggered and none is right after the start: a router that sees a new
-    // device knock on its doors at once may take it for an attack (see config.h)
+    // device knock on its doors at once may not like it (see config.h)
     _state = SystemState::IDLE;
     _first = (uint8_t)Storage.loadUInt("first_scan", 0);
     unsigned long now = millis();
@@ -108,7 +108,7 @@ void TaskScheduler::loop() {
                 }
             }
 
-            // 4. Router port vulnerability (quick check): only when the user starts it
+            // 4. Router ports (quick check): only when the user starts it
             if (_portsNow && _cbPorts && uplink) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "PORTS")) {
                     _portsNow = false;
@@ -163,7 +163,7 @@ void TaskScheduler::loop() {
                 if (_abLanp) _abLanp();
             }
 
-            // 9. Network integrity checks (Evil Twin, MITM, DNS): each has its own timer
+            // 9. Network integrity checks (Wi-Fi lookalikes, router identity, DNS): each has its own timer
             if (_cbAdvanced && _advancedDue && uplink &&
                 (!_advBlocked || now - _lastAdvancedMs >= RETRY_LOW_HEAP_MS) && _advancedDue()) {
                 if (hasEnoughHeap(MIN_HEAP_FOR_SCAN, "NET")) {

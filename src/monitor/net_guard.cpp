@@ -14,19 +14,19 @@ extern "C" {
 
 SystemConfig* NetGuardModule::_cfg = nullptr;
 NetGuardModule::Phase NetGuardModule::_phase = NetGuardModule::PH_IDLE;
-bool NetGuardModule::_doEvil = false, NetGuardModule::_doMitm = false, NetGuardModule::_doDns = false;
-unsigned long NetGuardModule::_lastEvilMs = 0, NetGuardModule::_lastMitmMs = 0, NetGuardModule::_lastDnsMs = 0;
-unsigned long NetGuardModule::_evilStartMs = 0;
+bool NetGuardModule::_doCopy = false, NetGuardModule::_doRouterId = false, NetGuardModule::_doDns = false;
+unsigned long NetGuardModule::_lastCopyMs = 0, NetGuardModule::_lastRouterIdMs = 0, NetGuardModule::_lastDnsMs = 0;
+unsigned long NetGuardModule::_copyStartMs = 0;
 
-String  NetGuardModule::_rogue[NG_MAX_ROGUE];
-uint8_t NetGuardModule::_rogueCount = 0;
-String  NetGuardModule::_rogueSig = "";
+String  NetGuardModule::_copies[NG_MAX_COPIES];
+uint8_t NetGuardModule::_copyCount = 0;
+String  NetGuardModule::_copySig = "";
 uint8_t NetGuardModule::_known[NG_MAX_KNOWN][6];
 uint8_t NetGuardModule::_knownCount = 0;
 
 uint8_t NetGuardModule::_gwMac[6] = {0};
 bool    NetGuardModule::_gwMacKnown = false;
-bool    NetGuardModule::_mitmAlarm = false;
+bool    NetGuardModule::_routerIdAlarm = false;
 
 int8_t NetGuardModule::_dnsState = -1;
 String NetGuardModule::_dnsInfo = "";
@@ -61,7 +61,7 @@ static bool parseMacBytes(const String& s, uint8_t* out) {
 void NetGuardModule::begin(SystemConfig* cfg) {
     _cfg = cfg;
 
-    // Real router MAC saved at first learning (so a reboot during an attack can't fool us)
+    // Real router MAC saved at first learning (so a reboot at the wrong time can't fool us)
     String gw = Storage.loadString("gw_mac", "");
     _gwMacKnown = gw.length() && parseMacBytes(gw, _gwMac);
 
@@ -83,27 +83,27 @@ String NetGuardModule::getGatewayMac() {
 
 void NetGuardModule::resetGatewayBaseline() {
     _gwMacKnown = false;
-    _mitmAlarm  = false;
+    _routerIdAlarm  = false;
     Storage.saveString("gw_mac", "");
 }
 
-void NetGuardModule::resetEvilBaseline() {
+void NetGuardModule::resetCopyBaseline() {
     _knownCount = 0;
-    _rogueCount = 0;
-    _rogueSig   = "";
+    _copyCount = 0;
+    _copySig   = "";
     Storage.saveString("evil_known", "");
-    _lastEvilMs = millis() - Timing::ms(Timing::EVIL);   // Learn right away
+    _lastCopyMs = millis() - Timing::ms(Timing::WIFI_COPY);   // Learn right away
 }
 
 void NetGuardModule::abort() {
-    if (_phase == PH_EVIL_WAIT) WiFi.scanDelete();
+    if (_phase == PH_COPY_WAIT) WiFi.scanDelete();
     _phase = PH_IDLE;
 }
 
 bool NetGuardModule::isDue() {
     if (!_cfg) return false;
-    if (_cfg->evilTwinEnabled && due(_lastEvilMs, Timing::ms(Timing::EVIL))) return true;
-    if (_cfg->mitmEnabled     && due(_lastMitmMs, Timing::ms(Timing::MITM)))     return true;
+    if (_cfg->wifiCopyEnabled && due(_lastCopyMs, Timing::ms(Timing::WIFI_COPY))) return true;
+    if (_cfg->routerIdEnabled     && due(_lastRouterIdMs, Timing::ms(Timing::ROUTER_ID)))     return true;
     if (_cfg->dnsCheckEnabled && due(_lastDnsMs, Timing::ms(Timing::DNS)))       return true;
     return false;
 }
@@ -113,38 +113,38 @@ bool NetGuardModule::isDue() {
 // ============================================================================
 bool NetGuardModule::runStep() {
     if (!NetManager.isUplinkConnected()) {
-        if (_phase == PH_EVIL_WAIT) WiFi.scanDelete();
+        if (_phase == PH_COPY_WAIT) WiFi.scanDelete();
         _phase = PH_IDLE;
         return true;
     }
 
     if (_phase == PH_IDLE) {
-        _doEvil = _cfg->evilTwinEnabled && due(_lastEvilMs, Timing::ms(Timing::EVIL));
-        _doMitm = _cfg->mitmEnabled     && due(_lastMitmMs, Timing::ms(Timing::MITM));
+        _doCopy = _cfg->wifiCopyEnabled && due(_lastCopyMs, Timing::ms(Timing::WIFI_COPY));
+        _doRouterId = _cfg->routerIdEnabled     && due(_lastRouterIdMs, Timing::ms(Timing::ROUTER_ID));
         _doDns  = _cfg->dnsCheckEnabled && due(_lastDnsMs, Timing::ms(Timing::DNS));
-        if (_doEvil) { startEvilScan(); _evilStartMs = millis(); _phase = PH_EVIL_WAIT; return false; }
-        if (_doMitm) { _phase = PH_MITM; return false; }
+        if (_doCopy) { startCopyScan(); _copyStartMs = millis(); _phase = PH_COPY_WAIT; return false; }
+        if (_doRouterId) { _phase = PH_ROUTER_ID; return false; }
         if (_doDns)  { _phase = PH_DNS;  return false; }
         return true;
     }
 
-    if (_phase == PH_EVIL_WAIT) {
+    if (_phase == PH_COPY_WAIT) {
         if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
-            if (millis() - _evilStartMs < 15000UL) return false;
+            if (millis() - _copyStartMs < 15000UL) return false;
             WiFi.scanDelete();   // The driver never finished the scan: give up, try next time
         } else {
-            finishEvilScan();
+            finishCopyScan();
         }
-        _lastEvilMs = millis();
-        if (_doMitm) { _phase = PH_MITM; return false; }
+        _lastCopyMs = millis();
+        if (_doRouterId) { _phase = PH_ROUTER_ID; return false; }
         if (_doDns)  { _phase = PH_DNS;  return false; }
         _phase = PH_IDLE;
         return true;
     }
 
-    if (_phase == PH_MITM) {
-        checkMitm();
-        _lastMitmMs = millis();
+    if (_phase == PH_ROUTER_ID) {
+        checkRouterId();
+        _lastRouterIdMs = millis();
         if (_doDns) { _phase = PH_DNS; return false; }
         _phase = PH_IDLE;
         return true;
@@ -158,9 +158,9 @@ bool NetGuardModule::runStep() {
 }
 
 // ============================================================================
-// EVIL TWIN
+// WI-FI LOOKALIKES
 // ============================================================================
-void NetGuardModule::startEvilScan() {
+void NetGuardModule::startCopyScan() {
     WiFi.scanDelete();
     WiFi.scanNetworks(true, false);    // async, hidden networks excluded
 }
@@ -181,7 +181,7 @@ void NetGuardModule::saveKnown() {
     Storage.saveString("evil_known", csv);
 }
 
-void NetGuardModule::finishEvilScan() {
+void NetGuardModule::finishCopyScan() {
     int n = WiFi.scanComplete();
     if (n < 0) {
         WiFi.scanDelete();
@@ -203,7 +203,7 @@ void NetGuardModule::finishEvilScan() {
         }
         WiFi.scanDelete();
         saveKnown();
-        ActivityLog.note("EVIL", LVL_OK, "Learned " + String(_knownCount) + " access point(s) with your Wi-Fi name");
+        ActivityLog.note("COPY", LVL_OK, "Learned " + String(_knownCount) + " access point(s) with your Wi-Fi name");
         return;
     }
 
@@ -213,10 +213,10 @@ void NetGuardModule::finishEvilScan() {
         saveKnown();
     }
 
-    _rogueCount = 0;
+    _copyCount = 0;
     String sig, tgList;
     AlertLevel worst = LVL_WARN;
-    for (int i = 0; i < n && _rogueCount < NG_MAX_ROGUE; i++) {
+    for (int i = 0; i < n && _copyCount < NG_MAX_COPIES; i++) {
         if (WiFi.SSID(i) != ssid) continue;
         uint8_t* b = WiFi.BSSID(i);
         if (!b) continue;
@@ -225,48 +225,48 @@ void NetGuardModule::finishEvilScan() {
 
         if (open) worst = LVL_DANGER;
         String mac = ArpScannerModule::formatMac(b);
-        _rogue[_rogueCount++] = mac + (open ? " · open, no password!" : " · new access point") +
+        _copies[_copyCount++] = mac + (open ? " · open, no password!" : " · new access point") +
                                 " · " + String(WiFi.RSSI(i)) + " dBm";
         tgList += "• `" + mac + "`" + (open ? " open, no password" : "") + " (" + String(WiFi.RSSI(i)) + " dBm)\n";
         sig += hex12(b) + (open ? "o," : ",");
     }
     WiFi.scanDelete();
 
-    if (_rogueCount == 0) {
-        if (_rogueSig.length()) {
-            ActivityLog.alert("EVIL", "The suspicious copy of your Wi-Fi is gone", LVL_OK);
+    if (_copyCount == 0) {
+        if (_copySig.length()) {
+            ActivityLog.alert("COPY", "The suspicious copy of your Wi-Fi is gone", LVL_OK);
             TelegramQueue.enqueue("✅ *The suspicious copy of your Wi-Fi is gone*", LVL_OK);
         } else {
-            ActivityLog.note("EVIL", LVL_OK, "No fake copy of your Wi-Fi nearby");
+            ActivityLog.note("COPY", LVL_OK, "No copy of your Wi-Fi nearby");
         }
-        _rogueSig = "";
+        _copySig = "";
         return;
     }
 
-    if (sig == _rogueSig) {   // Same situation as last time: no new alert
-        ActivityLog.note("EVIL", worst, "Still " + String(_rogueCount) + " suspicious copy of your Wi-Fi nearby");
+    if (sig == _copySig) {   // Same situation as last time: no new alert
+        ActivityLog.note("COPY", worst, "Still " + String(_copyCount) + " suspicious copy of your Wi-Fi nearby");
         return;
     }
-    _rogueSig = sig;
+    _copySig = sig;
 
     String safeSsid = TelegramQueueManager::escapeMarkdown(ssid);
     if (worst == LVL_DANGER) {
-        ActivityLog.alert("EVIL", "Open copy of your Wi-Fi nearby: possible Evil Twin", LVL_DANGER);
-        TelegramQueue.enqueue("🔴 *Possible Evil Twin: an open copy of your Wi-Fi is nearby!*\n\n"
+        ActivityLog.alert("COPY", "Open copy of your Wi-Fi nearby: possible lookalike", LVL_DANGER);
+        TelegramQueue.enqueue("🔴 *Careful: an open copy of your Wi-Fi is nearby!*\n\n"
                               "An access point without a password is using your network name \"" + safeSsid + "\":\n" + tgList +
-                              "\nIt's a classic trap to steal Wi-Fi passwords. Don't connect to it, and if a device "
+                              "\nCopies like this are made to get Wi-Fi passwords. Don't connect to it, and if a device "
                               "suddenly asks for your Wi-Fi password again, don't type it.", LVL_DANGER);
     } else {
-        ActivityLog.alert("EVIL", "New access point with your Wi-Fi name", LVL_WARN);
+        ActivityLog.alert("COPY", "New access point with your Wi-Fi name", LVL_WARN);
         TelegramQueue.enqueue("⚠️ *New access point with your Wi-Fi name*\n\n" + tgList +
-                              "\nIf you just added a Wi-Fi extender or mesh point, it's fine: turn the Evil Twin "
-                              "detector off and on in the dashboard to re-learn your access points. "
+                              "\nIf you just added a Wi-Fi extender or mesh point, it's fine: turn the Wi-Fi Lookalike "
+                              "Checker off and on in the dashboard to re-learn your access points. "
                               "Otherwise someone may be imitating your network.", LVL_WARN);
     }
 }
 
 // ============================================================================
-// MITM WATCHOUT (router MAC)
+// ROUTER IDENTITY (router MAC)
 // ============================================================================
 bool NetGuardModule::readGatewayMac(uint8_t* out) {
     IPAddress gw = WiFi.gatewayIP();
@@ -284,7 +284,7 @@ bool NetGuardModule::readGatewayMac(uint8_t* out) {
     return false;
 }
 
-void NetGuardModule::checkMitm() {
+void NetGuardModule::checkRouterId() {
     uint8_t mac[6];
     if (!readGatewayMac(mac)) return;   // Router not in the ARP table right now: try next time
 
@@ -292,35 +292,35 @@ void NetGuardModule::checkMitm() {
         memcpy(_gwMac, mac, 6);
         _gwMacKnown = true;
         Storage.saveString("gw_mac", ArpScannerModule::formatMac(mac));
-        ActivityLog.note("MITM", LVL_OK, "Learned your router's MAC " + ArpScannerModule::formatMac(mac));
+        ActivityLog.note("ROUTER", LVL_OK, "Learned your router's MAC " + ArpScannerModule::formatMac(mac));
         return;
     }
 
     if (memcmp(mac, _gwMac, 6) == 0) {
-        if (_mitmAlarm) {
-            _mitmAlarm = false;
-            ActivityLog.alert("MITM", "Router MAC back to normal", LVL_OK);
+        if (_routerIdAlarm) {
+            _routerIdAlarm = false;
+            ActivityLog.alert("ROUTER", "Router MAC back to normal", LVL_OK);
             TelegramQueue.enqueue("✅ *Your router is back to normal*\nIts MAC address matches the original again.", LVL_OK);
         }
         return;
     }
 
-    if (_mitmAlarm) return;   // Already reported
-    _mitmAlarm = true;
+    if (_routerIdAlarm) return;   // Already reported
+    _routerIdAlarm = true;
     String was = ArpScannerModule::formatMac(_gwMac);
     String now = ArpScannerModule::formatMac(mac);
-    ActivityLog.alert("MITM", "Router MAC changed: possible man-in-the-middle", LVL_DANGER);
-    Storage.logEvent("MITM", "Gateway MAC changed from " + was + " to " + now);
-    TelegramQueue.enqueue("🔴 *Man-in-the-middle warning!*\n\n"
+    ActivityLog.alert("ROUTER", "Router identity changed: another device may be answering for it", LVL_DANGER);
+    Storage.logEvent("ROUTER", "Gateway MAC changed from " + was + " to " + now);
+    TelegramQueue.enqueue("🔴 *Your router's identity changed!*\n\n"
                           "Your router (" + WiFi.gatewayIP().toString() + ") suddenly answers from a different device:\n"
                           "• Was: `" + was + "`\n• Now: `" + now + "`\n\n"
-                          "Someone on your network may be intercepting your traffic (ARP poisoning). "
+                          "Someone on your network may be reading your traffic. "
                           "If you didn't just replace or reset your router, disconnect devices you don't know "
                           "and change your Wi-Fi password. If you did replace it, turn the check off and on to re-learn.", LVL_DANGER);
 }
 
 // ============================================================================
-// DNS HIJACK CHECK
+// WEBSITE ADDRESS (DNS) CHECK
 // ============================================================================
 void NetGuardModule::checkDns() {
     IPAddress ip;
@@ -346,8 +346,8 @@ void NetGuardModule::checkDns() {
 
     if (_dnsState == 1) return;   // Already reported
     _dnsState = 1;
-    ActivityLog.alert("DNS", "DNS may be hijacked: " + _dnsInfo, LVL_DANGER);
-    TelegramQueue.enqueue("🔴 *Your DNS may be hijacked*\n\n"
+    ActivityLog.alert("DNS", "DNS gives a wrong address: " + _dnsInfo, LVL_DANGER);
+    TelegramQueue.enqueue("🔴 *Your DNS gives a wrong address*\n\n"
                           "A well-known address resolved to the wrong place:\n`" + _dnsInfo + "` (expected 1.1.1.1)\n\n"
                           "This can send you to fake websites. Check the DNS settings of your router: if you didn't "
                           "change them, someone may have tampered with it.", LVL_DANGER);

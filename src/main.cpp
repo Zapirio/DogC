@@ -14,8 +14,8 @@
 #include "security/port_scanner.h"
 #include "monitor/link_checker.h"
 #include "monitor/bitcoin_watch.h"
-#include "monitor/honeypot.h"
-#include "monitor/canary.h"
+#include "monitor/decoy_services.h"
+#include "monitor/decoy_login.h"
 #include "monitor/checkin.h"
 #include "monitor/router_health.h"
 #include "monitor/net_guard.h"
@@ -70,7 +70,7 @@ static void resetButtonTask(void*) {
 
 void checkFactoryResetButton() {
     if (!resetWanted) return;
-    CheckinModule::announceFactoryReset(true, "");   // NAS + Telegram first: a reset can hide a theft
+    CheckinModule::announceFactoryReset(true, "");   // NAS + Telegram first: a reset can hide that the board was taken
     Storage.factoryReset();                            // Erases everything and restarts
 }
 
@@ -162,17 +162,17 @@ void setup() {
     LinkCheckerModule::begin();          // Also reads what was already reported (no repeats after a restart)
     BitcoinWatchModule::onListChanged();
 
-    // 9. Opt-in features remembered across reboots. Trap and router health re-arm
+    // 9. Opt-in features remembered across reboots. Decoys and router health re-arm
     //    themselves in their loop() once Wi-Fi is up (and only if Telegram is set up).
-    HoneypotModule::begin(&sysConfig);
-    CanaryModule::begin(&sysConfig);
+    DecoyServicesModule::begin(&sysConfig);
+    DecoyLoginModule::begin(&sysConfig);
     CheckinModule::begin(&sysConfig);
     RouterHealthModule::begin(&sysConfig);
     NetGuardModule::begin(&sysConfig);
     WifiSecModule::begin(&sysConfig);   // Wi-Fi encryption + WPS: after each connection and once a day
     UpnpWatchModule::begin(&sysConfig);
     Scheduler.registerUpnpTask(UpnpWatchModule::runStep, UpnpWatchModule::isDue, UpnpWatchModule::abort);
-    DhcpWatchModule::begin(&sysConfig);  // Fake network settings: after each connection + every 10 min (reads only)
+    DhcpWatchModule::begin(&sysConfig);  // Unexpected network settings: after each connection + every 10 min (reads only)
     LanWatchModule::begin(&sysConfig);   // Risky services on devices (daily) + untrusted device at night
     Scheduler.registerLanPortsTask(LanWatchModule::runStep, LanWatchModule::isDue, LanWatchModule::abort);
     Scheduler.registerAdvancedTask(NetGuardModule::runStep, NetGuardModule::isDue, NetGuardModule::abort);
@@ -213,8 +213,8 @@ void loop() {
     Scheduler.loop();
 
     // 5. Event-driven monitors (non-blocking)
-    HoneypotModule::loop();
-    CanaryModule::loop();
+    DecoyServicesModule::loop();
+    DecoyLoginModule::loop();
     CheckinModule::loop();
     RouterHealthModule::loop();
     WifiSecModule::loop();

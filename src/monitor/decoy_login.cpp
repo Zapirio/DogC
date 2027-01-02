@@ -1,10 +1,10 @@
-#include "monitor/canary.h"
+#include "monitor/decoy_login.h"
 #include "core/network_manager.h"
 #include "core/telegram_queue.h"
 #include "core/activity_log.h"
 #include "security/arp_scanner.h"
 
-static WiFiServer s_server(CANARY_PORT);
+static WiFiServer s_server(DECOY_LOGIN_PORT);
 
 // HTTP request, parsed as it arrives (only what we need is kept)
 static char     s_line[128];      // Current header line
@@ -38,25 +38,25 @@ static const char ERROR_PAGE[] PROGMEM =
 "<body style=\"background:#fff;color:#000;font-family:'Courier New',Courier,monospace;margin:24px\">"
 "Error 0x0000003F: request could not be processed.<br>Please try again later.</body></html>";
 
-SystemConfig* CanaryModule::_cfg = nullptr;
-bool          CanaryModule::_active = false;
-unsigned long CanaryModule::_lastPollMs = 0;
-WiFiClient    CanaryModule::_client;
-bool          CanaryModule::_busy = false;
-unsigned long CanaryModule::_sessionStart = 0;
-IPAddress     CanaryModule::_peer;
-char          CanaryModule::_user[20] = {0};
-char          CanaryModule::_pass[20] = {0};
-uint32_t      CanaryModule::_hitCount = 0;
-CanaryHit     CanaryModule::_recent[CANARY_RECENT];
-uint8_t       CanaryModule::_recentCount = 0;
+SystemConfig* DecoyLoginModule::_cfg = nullptr;
+bool          DecoyLoginModule::_active = false;
+unsigned long DecoyLoginModule::_lastPollMs = 0;
+WiFiClient    DecoyLoginModule::_client;
+bool          DecoyLoginModule::_busy = false;
+unsigned long DecoyLoginModule::_sessionStart = 0;
+IPAddress     DecoyLoginModule::_peer;
+char          DecoyLoginModule::_user[20] = {0};
+char          DecoyLoginModule::_pass[20] = {0};
+uint32_t      DecoyLoginModule::_hitCount = 0;
+LoginHit     DecoyLoginModule::_recent[DECOY_LOGIN_RECENT];
+uint8_t       DecoyLoginModule::_recentCount = 0;
 
 // ============================================================================
 // LIFECYCLE: armed only when enabled AND Telegram is set up AND Wi-Fi is up.
 // Checked continuously, so it re-arms by itself after a reboot or reconnection.
 // ============================================================================
-void CanaryModule::loop() {
-    bool want = _cfg && _cfg->canaryEnabled && TelegramQueue.isConfigured() &&
+void DecoyLoginModule::loop() {
+    bool want = _cfg && _cfg->decoyLoginEnabled && TelegramQueue.isConfigured() &&
                 NetManager.isUplinkConnected();
     if (want && !_active) start();
     else if (!want && _active) stop();
@@ -71,21 +71,21 @@ void CanaryModule::loop() {
     accept();
 }
 
-void CanaryModule::start() {
+void DecoyLoginModule::start() {
     s_server.begin();
     _active = true;
-    ActivityLog.add("CANARY", true, "Canary login page armed");
-    Serial.printf("[CANARY] Armed on port %u\n", CANARY_PORT);
+    ActivityLog.add("LOGIN", true, "Decoy login page on");
+    Serial.printf("[LOGIN] On, port %u\n", DECOY_LOGIN_PORT);
 }
 
-void CanaryModule::stop() {
+void DecoyLoginModule::stop() {
     if (_busy) closeSession();
     s_server.end();
     _active = false;
-    if (_cfg && !_cfg->canaryEnabled) ActivityLog.add("CANARY", true, "Canary login page turned off");
+    if (_cfg && !_cfg->decoyLoginEnabled) ActivityLog.add("LOGIN", true, "Decoy login page off");
 }
 
-void CanaryModule::accept() {
+void DecoyLoginModule::accept() {
     WiFiClient c = s_server.accept();
     if (!c) return;
     _client       = c;
@@ -99,7 +99,7 @@ void CanaryModule::accept() {
     s_body[0] = 0;
 }
 
-void CanaryModule::closeSession() {
+void DecoyLoginModule::closeSession() {
     _client.stop();
     _busy = false;
 }
@@ -138,8 +138,8 @@ static void grabCredentials(char* user, size_t ul, char* pass, size_t pl) {
 
 // Reads the request line, Content-Length and form body as they arrive (a real
 // browser sends ~600 bytes of headers, so nothing big is buffered), then answers.
-void CanaryModule::serviceRequest() {
-    if (!_client.connected() || millis() - _sessionStart > CANARY_TIMEOUT_MS) {
+void DecoyLoginModule::serviceRequest() {
+    if (!_client.connected() || millis() - _sessionStart > DECOY_LOGIN_TIMEOUT_MS) {
         // Never finished: a port scanner, or a login sent in pieces (or with a wrong
         // Content-Length). A started POST is still a login attempt, with what arrived.
         bool attempt = s_isPost;
@@ -185,7 +185,7 @@ void CanaryModule::serviceRequest() {
                 done = true;
             }
         } else if (strncasecmp(s_line, "Content-Length:", 15) == 0) {
-            int cl = atoi(s_line + 15);                     // A negative or huge length can't stall the trap
+            int cl = atoi(s_line + 15);                     // A negative or huge length can't stall it
             s_contentLen = (uint16_t)(cl < 0 ? 0 : min(cl, 4096));
         }
         s_lineLen = 0;
@@ -219,16 +219,16 @@ static String codeSafe(const char* s) {
     return out;
 }
 
-void CanaryModule::report(bool loginAttempt) {
+void DecoyLoginModule::report(bool loginAttempt) {
     uint32_t ip  = (uint32_t)_peer;
     uint32_t now = millis() / 1000;
     _hitCount++;
 
-    memmove(&_recent[1], &_recent[0], sizeof(CanaryHit) * (CANARY_RECENT - 1));
+    memmove(&_recent[1], &_recent[0], sizeof(LoginHit) * (DECOY_LOGIN_RECENT - 1));
     _recent[0].t  = now;
     _recent[0].ip = ip;
     strlcpy(_recent[0].user, _user, sizeof(_recent[0].user));
-    if (_recentCount < CANARY_RECENT) _recentCount++;
+    if (_recentCount < DECOY_LOGIN_RECENT) _recentCount++;
 
     // Anti-spam slot for this IP (or the oldest one)
     uint8_t slot = 0;
@@ -242,23 +242,23 @@ void CanaryModule::report(bool loginAttempt) {
         s_visitAt[slot] = s_loginAt[slot] = 0;
     }
     uint32_t& last = loginAttempt ? s_loginAt[slot] : s_visitAt[slot];
-    if (last != 0 && now - last < CANARY_REALERT_MS / 1000) return;
+    if (last != 0 && now - last < DECOY_LOGIN_REALERT_MS / 1000) return;
     last = now ? now : 1;
 
     String mac;
     String who = ArpScannerModule::describeIp(ip, mac);
-    ActivityLog.alert("CANARY", String(loginAttempt ? "Login attempt" : "Fake login page opened") + " by " + who, LVL_DANGER);
-    Storage.logEvent("CANARY", (loginAttempt ? "Login attempt by " : "Visit by ") + who + " user='" + _user + "'");
+    ActivityLog.alert("LOGIN", String(loginAttempt ? "Login attempt" : "Decoy login page opened") + " by " + who, LVL_DANGER);
+    Storage.logEvent("LOGIN", (loginAttempt ? "Login attempt by " : "Visit by ") + who + " user='" + _user + "'");
 
-    String msg = loginAttempt ? "🔴 *Canary: someone tried to log in!*\n\n"
-                              : "🔴 *Canary: someone opened your fake login page*\n\n";
+    String msg = loginAttempt ? "🔴 *Decoy login page: someone tried to log in!*\n\n"
+                              : "🔴 *Someone opened your decoy login page*\n\n";
     msg += "• From: " + TelegramQueueManager::escapeMarkdown(who) + "\n";
     if (mac.length()) msg += "• MAC: `" + mac + "`\n";
     if (_user[0]) msg += "• Username tried: `" + codeSafe(_user) + "`\n";
     if (_pass[0]) msg += "• Password tried: `" + codeSafe(_pass) + "`\n";
     msg += loginAttempt
         ? "\nThey only got a meaningless error page. Nobody at home should ever log in there: "
-          "it's very likely an intruder or an infected device. Disconnect devices you don't know and change your Wi-Fi password."
+          "it's very likely an uninvited visitor or a compromised device. Disconnect devices you don't know and change your Wi-Fi password."
         : "\nNobody at home has a reason to open this page. If it wasn't you testing, keep an eye on this device.";
     TelegramQueue.enqueue(msg, LVL_DANGER);
 }

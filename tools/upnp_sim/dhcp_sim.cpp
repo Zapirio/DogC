@@ -1,4 +1,4 @@
-// Fake network settings check (passive rogue DHCP) on the PC: the REAL
+// Fake network settings check (another DHCP server, passive) on the PC: the REAL
 // src/monitor/dhcp_watch.cpp with a fake lease, router and DNS.
 //   ./build.sh && ./dhcp_sim        ./dhcp_sim -v
 #include <Arduino.h>

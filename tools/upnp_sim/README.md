@@ -38,7 +38,7 @@ no Telegram, no clock, switched off, DogC starting in the middle of the night.
 ./lan_sim            ./lan_sim -v night
 ```
 
-## dhcp_sim: fake router check (passive rogue DHCP)
+## dhcp_sim: second router check (another DHCP server, passive)
 
 The **real** `src/monitor/dhcp_watch.cpp` with a fake lease, router and DNS:
 learning, a fake DHCP server at a reconnection (🔴), no repeats every 10 min,

@@ -1,4 +1,4 @@
-#include "monitor/honeypot.h"
+#include "monitor/decoy_services.h"
 #include "core/network_manager.h"
 #include "core/telegram_queue.h"
 #include "core/activity_log.h"
@@ -7,37 +7,37 @@
 static WiFiServer s_telnet(23);
 static WiFiServer s_ftp(21);
 static uint32_t s_credsAt[4] = {0};   // Anti-spam for credential alerts (separate from simple touches)
-SystemConfig* HoneypotModule::_cfg = nullptr;
-bool          HoneypotModule::_active = false;
-unsigned long HoneypotModule::_lastPollMs = 0;
+SystemConfig* DecoyServicesModule::_cfg = nullptr;
+bool          DecoyServicesModule::_active = false;
+unsigned long DecoyServicesModule::_lastPollMs = 0;
 
-WiFiClient    HoneypotModule::_client;
-bool          HoneypotModule::_busy = false;
-uint8_t       HoneypotModule::_service = 0;
-uint8_t       HoneypotModule::_stage = 0;
-unsigned long HoneypotModule::_sessionStart = 0;
-IPAddress     HoneypotModule::_peer;
-char          HoneypotModule::_user[20] = {0};
-char          HoneypotModule::_pass[20] = {0};
-char          HoneypotModule::_line[40] = {0};
-uint8_t       HoneypotModule::_lineLen = 0;
+WiFiClient    DecoyServicesModule::_client;
+bool          DecoyServicesModule::_busy = false;
+uint8_t       DecoyServicesModule::_service = 0;
+uint8_t       DecoyServicesModule::_stage = 0;
+unsigned long DecoyServicesModule::_sessionStart = 0;
+IPAddress     DecoyServicesModule::_peer;
+char          DecoyServicesModule::_user[20] = {0};
+char          DecoyServicesModule::_pass[20] = {0};
+char          DecoyServicesModule::_line[40] = {0};
+uint8_t       DecoyServicesModule::_lineLen = 0;
 
-uint32_t HoneypotModule::_hitCount = 0;
-TrapHit  HoneypotModule::_recent[TRAP_RECENT_HITS];
-uint8_t  HoneypotModule::_recentCount = 0;
-uint32_t HoneypotModule::_alertIp[4] = {0};
-uint32_t HoneypotModule::_alertAt[4] = {0};
+uint32_t DecoyServicesModule::_hitCount = 0;
+DecoyHit  DecoyServicesModule::_recent[DECOY_RECENT_HITS];
+uint8_t  DecoyServicesModule::_recentCount = 0;
+uint32_t DecoyServicesModule::_alertIp[4] = {0};
+uint32_t DecoyServicesModule::_alertAt[4] = {0};
 
 static const char* serviceName(uint8_t s) { return s == 0 ? "Telnet" : "FTP"; }
 
 // ============================================================================
 // LIFECYCLE
 // Armed only when enabled by the user AND Telegram is set up AND Wi-Fi is up.
-// Checked continuously, so the trap re-arms by itself after a reboot or a
+// Checked continuously, so it starts again by itself after a reboot or a
 // Wi-Fi reconnection.
 // ============================================================================
-void HoneypotModule::loop() {
-    bool want = _cfg && _cfg->trapEnabled && TelegramQueue.isConfigured() &&
+void DecoyServicesModule::loop() {
+    bool want = _cfg && _cfg->decoyEnabled && TelegramQueue.isConfigured() &&
                 NetManager.isUplinkConnected();
     if (want && !_active) start();
     else if (!want && _active) stop();
@@ -54,27 +54,27 @@ void HoneypotModule::loop() {
     if (!_busy) acceptFrom(s_ftp, 1);
 }
 
-void HoneypotModule::start() {
+void DecoyServicesModule::start() {
     s_telnet.begin();
     s_ftp.begin();
     _active = true;
-    ActivityLog.add("TRAP", true, "Honeypot armed: fake Telnet and FTP services");
-    Serial.println(F("[TRAP] Armed on ports 23 and 21"));
+    ActivityLog.add("DECOY", true, "Decoy services on: Telnet and FTP");
+    Serial.println(F("[DECOY] On, ports 23 and 21"));
 }
 
-void HoneypotModule::stop() {
+void DecoyServicesModule::stop() {
     if (_busy) closeSession();
     s_telnet.end();
     s_ftp.end();
     _active = false;
-    if (_cfg && !_cfg->trapEnabled) ActivityLog.add("TRAP", true, "Honeypot turned off");
-    Serial.println(F("[TRAP] Disarmed"));
+    if (_cfg && !_cfg->decoyEnabled) ActivityLog.add("DECOY", true, "Decoy services off");
+    Serial.println(F("[DECOY] Off"));
 }
 
 // ============================================================================
-// FAKE SESSIONS
+// DECOY SESSIONS
 // ============================================================================
-void HoneypotModule::acceptFrom(WiFiServer& server, uint8_t service) {
+void DecoyServicesModule::acceptFrom(WiFiServer& server, uint8_t service) {
     WiFiClient c = server.accept();
     if (!c) return;
 
@@ -92,11 +92,11 @@ void HoneypotModule::acceptFrom(WiFiServer& server, uint8_t service) {
     } else {
         _client.print("220 (vsFTPd 2.3.4)\r\n");
     }
-    Serial.printf("[TRAP] Connection to fake %s from %s\n", serviceName(service), _peer.toString().c_str());
+    Serial.printf("[DECOY] Connection to decoy %s from %s\n", serviceName(service), _peer.toString().c_str());
 }
 
 // Reads one text line without blocking; returns true when a full line is in _line
-bool HoneypotModule::readLine() {
+bool DecoyServicesModule::readLine() {
     for (uint8_t n = 0; n < 64 && _client.available(); n++) {
         int c = _client.read();
         if (c < 0) break;
@@ -118,8 +118,8 @@ bool HoneypotModule::readLine() {
     return false;
 }
 
-void HoneypotModule::serviceSession() {
-    if (!_client.connected() || millis() - _sessionStart > TRAP_SESSION_TIMEOUT_MS) {
+void DecoyServicesModule::serviceSession() {
+    if (!_client.connected() || millis() - _sessionStart > DECOY_SESSION_TIMEOUT_MS) {
         report();
         closeSession();
         return;
@@ -160,7 +160,7 @@ void HoneypotModule::serviceSession() {
     }
 }
 
-void HoneypotModule::closeSession() {
+void DecoyServicesModule::closeSession() {
     _client.stop();
     _busy = false;
 }
@@ -172,21 +172,21 @@ static String codeSafe(const char* s) {
     return out;
 }
 
-void HoneypotModule::report() {
+void DecoyServicesModule::report() {
     uint32_t ip  = (uint32_t)_peer;
     uint32_t now = millis() / 1000;
     _hitCount++;
 
     // Remember for the dashboard (newest first)
-    memmove(&_recent[1], &_recent[0], sizeof(TrapHit) * (TRAP_RECENT_HITS - 1));
+    memmove(&_recent[1], &_recent[0], sizeof(DecoyHit) * (DECOY_RECENT_HITS - 1));
     _recent[0].t       = now;
     _recent[0].ip      = ip;
     _recent[0].service = _service;
     strlcpy(_recent[0].user, _user, sizeof(_recent[0].user));
-    if (_recentCount < TRAP_RECENT_HITS) _recentCount++;
+    if (_recentCount < DECOY_RECENT_HITS) _recentCount++;
 
     // Anti-spam per source IP. Credential captures have their own timer, so the
-    // valuable alert (what the attacker typed) isn't swallowed by the first "touch".
+    // valuable alert (what the visitor typed) isn't swallowed by the first "touch".
     bool withCreds = _user[0] || _pass[0];
     uint8_t slot = 0;
     bool found = false;
@@ -200,7 +200,7 @@ void HoneypotModule::report() {
         s_credsAt[slot] = 0;
     }
     uint32_t& last = withCreds ? s_credsAt[slot] : _alertAt[slot];
-    if (last != 0 && now - last < TRAP_REALERT_MS / 1000) return;
+    if (last != 0 && now - last < DECOY_REALERT_MS / 1000) return;
     last = now ? now : 1;
 
     // Identify the device with the last network scan, if possible
@@ -208,18 +208,18 @@ void HoneypotModule::report() {
     String who = ArpScannerModule::describeIp(ip, mac);
 
     const char* svc = serviceName(_service);
-    ActivityLog.alert("TRAP", String(withCreds ? "Login attempt" : "Honeypot touched") + " by " + who + " (fake " + svc + ")", LVL_DANGER);
-    Storage.logEvent("TRAP", "Fake " + String(svc) + " touched by " + who + " user='" + _user + "'");
+    ActivityLog.alert("DECOY", String(withCreds ? "Login attempt" : "Decoy service touched") + " by " + who + " (decoy " + svc + ")", LVL_DANGER);
+    Storage.logEvent("DECOY", "Decoy " + String(svc) + " touched by " + who + " user='" + _user + "'");
 
-    String msg = "🔴 *Honeypot trap triggered!*\n\n";
-    msg += withCreds ? "Someone tried to log in to the fake " + String(svc) + " on DogC.\n"
-                     : "Someone connected to the fake " + String(svc) + " on DogC.\n";
+    String msg = "🔴 *Someone touched a decoy service!*\n\n";
+    msg += withCreds ? "Someone tried to log in to the decoy " + String(svc) + " on DogC.\n"
+                     : "Someone connected to the decoy " + String(svc) + " on DogC.\n";
     msg += "• From: " + TelegramQueueManager::escapeMarkdown(who) + "\n";
     if (mac.length()) msg += "• MAC: `" + mac + "`\n";
     if (_user[0]) msg += "• Tried username: `" + codeSafe(_user) + "`\n";
     if (_pass[0]) msg += "• Tried password: `" + codeSafe(_pass) + "`\n";
-    msg += "\nNothing on a home network should touch this service: it usually means an infected "
-           "device or an intruder exploring your network. If you just used a network scanner app "
+    msg += "\nNothing on a home network should touch this service: it usually means a compromised "
+           "device or an uninvited visitor looking around your network. If you just used a network scanner app "
            "(e.g. Fing), you can ignore this.";
     TelegramQueue.enqueue(msg, LVL_DANGER);
 }

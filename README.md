@@ -45,23 +45,23 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 | Feature | What it does |
 |---|---|
 | 🛡️ **Network Devices** | Lists every device on your Wi-Fi, with its name when the network knows it. Mark yours as trusted: you're warned when an unknown one shows up. Gentle on the router: DogC **listens** to the devices that talk on the network and asks nothing (you can pause it). It asks all 254 addresses (one a second, about 4 minutes) only the very first time, then only when you press **Start**. |
-| 🔌 **Router Ports Vulnerability** | Checks the 60 most common "doors" (ports) of your router, slowly, and explains each one, when you press **Start**. Optional very slow deep scan of all 65,535 ports in idle time (about 9 days a round at the default speed), with Start / Pause / Restart. |
-| 🌐 **Online Ports Vulnerability** | Asks the router (UPnP) which ports apps and devices opened to the internet by themselves, and who opened them, when you press **Start**. Read only. |
+| 🔌 **Router Ports Checker** | Checks the 60 most common "doors" (ports) of your router, slowly, and explains each one, when you press **Start**. Optional very slow deep scan of all 65,535 ports in idle time (about 9 days a round at the default speed), with Start / Pause / Restart. |
+| 🌐 **Online Ports Checker** | Asks the router (UPnP) which ports apps and devices opened to the internet by themselves, and who opened them, when you press **Start**. Read only. |
 | 📡 **Bluetooth Radar** | Shows the Bluetooth devices around DogC. The watch remembers devices that keep coming back and warns about unknown tracker tags (AirTag, Tile, SmartTag) that stay near you. |
 | 📶 **Wi-Fi security** | Checks how your Wi-Fi is protected (WPA2/WPA3, old WPA, WEP, no password) and whether WPS is on. Warns if it suddenly gets weaker. |
 
 ### Advanced Security
 | Feature | What it does |
 |---|---|
-| 🍯 **Honeypot Trap** | Fake old Telnet and FTP services: nothing at home should touch them, so any visit is a warning sign. Reports what the intruder typed. |
-| 🐤 **Canary Login Page** | A hidden fake login page: anyone opening it, or typing a password, is reported. |
-| 🌊 **DoS Attack Detection** | Watches how your router responds and warns if it stops answering or becomes very slow. |
-| 🕵️ **Man-in-the-middle Watchout** | Warns if your router suddenly answers from a different device (ARP poisoning). |
-| 👯 **Evil Twin Detector** | Warns if a copy of your Wi-Fi name appears nearby, especially an open one. |
-| 🧭 **DNS Hijack Check** | Checks that a famous internet address still leads to the right place. |
+| 🍯 **Decoy Services** | Pretend old Telnet and FTP services: nothing at home should touch them, so any visit is a warning sign. Reports what the visitor typed. |
+| 🐤 **Decoy Login Page** | A hidden pretend login page: anyone opening it, or typing a password, is reported. |
+| 🌊 **Router Overload Checker** | Watches how your router responds and warns if it stops answering or becomes very slow. |
+| 🕵️ **Router Identity Guardian** | Warns if your router suddenly answers from a different device. |
+| 👯 **Wi-Fi Lookalike Checker** | Warns if a copy of your Wi-Fi name appears nearby, especially an open one. |
+| 🧭 **Website Address Checker** | Checks that a famous internet address still leads to the right place. |
 | 🌙 **Unknown Device at Night** | An untrusted device joining your Wi-Fi between midnight and 6 am is reported right away. |
 | 🚪 **Risky Services on Your Devices** | When you press Start, looks for Telnet, network ADB, remote desktop, VNC, FTP and MQTT left open on your devices. |
-| 🎭 **Fake Router Check** | Checks that the network settings DogC receives still come from your router (rogue DHCP). Plus an experimental on-request scan for fake routers. |
+| 🎭 **Second Router Checker** | Checks that the network settings DogC receives still come from your router (DHCP). Plus an experimental on-request check for a second router on the network. |
 
 ### Online
 | Feature | What it does |
@@ -82,13 +82,13 @@ found and what to do, with ✅ fine, ⚠️ worth a look, 🔴 act now.
 checks that ask the router (all the network addresses, router ports, deep scan, online
 ports, risky services on your devices) run only when you press **Start**, and can be stopped. The other periodic checks
 have their own "every…" setting in the dashboard (links, Bitcoin at most once every 10
-minutes, Evil Twin, man-in-the-middle, DNS), and the port checks their
+minutes, Wi-Fi lookalikes, router identity, DNS), and the port checks their
 speed in ports a minute. Each check itself runs as fast as it safely
 can; if your router is touchy and cuts DogC off, space the checks out without touching
 the code. Times are approximate: a check waits while another one runs.
 
 Features that only make sense as instant alerts need Telegram. The checks (UPnP,
-risky services, fake router, Wi-Fi security) also work without it: results on
+risky services, second router, Wi-Fi security) also work without it: results on
 the dashboard and in the logs.
 
 ## For developers
@@ -99,7 +99,7 @@ the dashboard and in the logs.
 - `tools/`: checks that run on the PC, no board needed. They use the real code:
   - `web_check/check.py` checks the pages (JavaScript syntax, element ids).
   - `nas_sim/` runs DogC ↔ NAS, with both firmwares' code.
-  - `upnp_sim/` runs the UPnP, device and fake-router checks against fake routers.
+  - `upnp_sim/` runs the UPnP, device and second-router checks against simulated routers.
 - `installer/`: the web installer (esptool-js), published on GitHub Pages with the files
   of the latest release by `.github/workflows/pages.yml`.
 - A release: raise `DOGC_VERSION` in `include/config.h`, run `python3 tools/release.py`

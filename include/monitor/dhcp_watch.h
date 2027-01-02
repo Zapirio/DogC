@@ -3,11 +3,11 @@
 #include "config.h"
 #include "core/storage.h"
 
-// Fake network settings (rogue DHCP), the passive way: DogC checks what it
+// Unexpected network settings (another DHCP server), the passive way: DogC checks what it
 // received itself when it joined the Wi-Fi: which device gave it its address
 // (the DHCP server), which router and which DNS it was told to use.
 //  - Nothing is sent: it only reads what the chip already knows. Costs nothing.
-//  - Checked 5 s after every (re)connection (the moment a fake server can answer
+//  - Checked 5 s after every (re)connection (the moment another server can answer
 //    first) and every 10 min (an address renewed through the wrong device).
 //  - The first values are learned (kept in NVS). A different DHCP server or router
 //    = 🔴, a different DNS alone = ⚠️. One message per change, and one when it's

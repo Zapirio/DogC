@@ -5,8 +5,8 @@
 #include "security/arp_scanner.h"
 #include "monitor/link_checker.h"
 #include "monitor/bitcoin_watch.h"
-#include "monitor/honeypot.h"
-#include "monitor/canary.h"
+#include "monitor/decoy_services.h"
+#include "monitor/decoy_login.h"
 #include "monitor/router_health.h"
 #include "monitor/net_guard.h"
 #include "monitor/checkin.h"
@@ -734,12 +734,12 @@ void WebUIManager::handleApiStatus() {
     b(F(",\"btcPub\":"), _cfg->btcPublicApi);
     b(F(",\"deep\":"), _cfg->deepScanEnabled);
     json += F(",\"deepProg\":"); json += PortScannerModule::getDeepProgressPercent();
-    b(F(",\"trap\":"), _cfg->trapEnabled);
-    b(F(",\"trapOn\":"), HoneypotModule::isActive());
-    json += F(",\"trapHits\":"); json += HoneypotModule::getHitCount();
-    b(F(",\"canary\":"), _cfg->canaryEnabled);
-    b(F(",\"canOn\":"), CanaryModule::isActive());
-    json += F(",\"canHits\":"); json += CanaryModule::getHitCount();
+    b(F(",\"trap\":"), _cfg->decoyEnabled);
+    b(F(",\"trapOn\":"), DecoyServicesModule::isActive());
+    json += F(",\"trapHits\":"); json += DecoyServicesModule::getHitCount();
+    b(F(",\"canary\":"), _cfg->decoyLoginEnabled);
+    b(F(",\"canOn\":"), DecoyLoginModule::isActive());
+    json += F(",\"canHits\":"); json += DecoyLoginModule::getHitCount();
     b(F(",\"health\":"), _cfg->healthEnabled);
     b(F(",\"hOn\":"), RouterHealthModule::isActive());
     b(F(",\"hBad\":"), RouterHealthModule::isInTrouble());
@@ -747,10 +747,10 @@ void WebUIManager::handleApiStatus() {
     json += F(",\"hBase\":");    json += RouterHealthModule::getBaselineMs();
     json += F(",\"hLoss\":");    json += RouterHealthModule::getLossPercent();
     // Network integrity (Advanced Security)
-    b(F(",\"evil\":"), _cfg->evilTwinEnabled);
-    json += F(",\"evilN\":");  json += NetGuardModule::getRogueCount();
-    b(F(",\"mitm\":"), _cfg->mitmEnabled);
-    b(F(",\"mitmA\":"), NetGuardModule::mitmAlarm());
+    b(F(",\"evil\":"), _cfg->wifiCopyEnabled);
+    json += F(",\"evilN\":");  json += NetGuardModule::getCopyCount();
+    b(F(",\"mitm\":"), _cfg->routerIdEnabled);
+    b(F(",\"mitmA\":"), NetGuardModule::routerIdAlarm());
     b(F(",\"mitmK\":"), NetGuardModule::gatewayMacKnown());
     b(F(",\"dns\":"), _cfg->dnsCheckEnabled);
     json += F(",\"dnsSt\":"); json += NetGuardModule::getDnsState();
@@ -961,12 +961,12 @@ void WebUIManager::handleGetReport() {
         }
         json += F("]}");
     } else if (m == "adv") {
-        // Advanced Security: honeypot hits + network integrity details
+        // Advanced Security: decoy services hits + network integrity details
         json += F("{\"hits\":");
-        json += HoneypotModule::getHitCount();
+        json += DecoyServicesModule::getHitCount();
         json += F(",\"recent\":[");
-        for (uint8_t i = 0; i < HoneypotModule::getRecentCount(); i++) {
-            const TrapHit& h = HoneypotModule::getRecent(i);
+        for (uint8_t i = 0; i < DecoyServicesModule::getRecentCount(); i++) {
+            const DecoyHit& h = DecoyServicesModule::getRecent(i);
             if (i > 0) json += ',';
             json += F("{\"t\":");
             json += h.t;
@@ -979,10 +979,10 @@ void WebUIManager::handleGetReport() {
             json += F("\"}");
         }
         json += F("],\"canHits\":");
-        json += CanaryModule::getHitCount();
+        json += DecoyLoginModule::getHitCount();
         json += F(",\"canRecent\":[");
-        for (uint8_t i = 0; i < CanaryModule::getRecentCount(); i++) {
-            const CanaryHit& h = CanaryModule::getRecent(i);
+        for (uint8_t i = 0; i < DecoyLoginModule::getRecentCount(); i++) {
+            const LoginHit& h = DecoyLoginModule::getRecent(i);
             if (i > 0) json += ',';
             json += F("{\"t\":");
             json += h.t;
@@ -993,10 +993,10 @@ void WebUIManager::handleGetReport() {
             json += F("\"}");
         }
         json += F("],\"rogue\":[");
-        for (uint8_t i = 0; i < NetGuardModule::getRogueCount(); i++) {
+        for (uint8_t i = 0; i < NetGuardModule::getCopyCount(); i++) {
             if (i > 0) json += ',';
             json += '"';
-            jsonAppendEscaped(json, NetGuardModule::getRogue(i));
+            jsonAppendEscaped(json, NetGuardModule::getCopy(i));
             json += '"';
         }
         json += F("],\"known\":");
@@ -1007,7 +1007,7 @@ void WebUIManager::handleGetReport() {
         jsonAppendEscaped(json, NetGuardModule::getDnsInfo());
         json += F("\"}");
     } else if (m == "online") {
-        // Online Ports Vulnerability: what is open to the internet through UPnP
+        // Online Ports Checker: what is open to the internet through UPnP
         json += F("{\"st\":");
         json += UpnpWatchModule::getState();
         json += F(",\"at\":");
@@ -1059,18 +1059,18 @@ void WebUIManager::handleSaveModules() {
     flag("links",  _cfg->linksEnabled);
     flag("ble",    _cfg->bleEnabled);
     if (flag("radar", _cfg->bleRadarEnabled)) BleRadarModule::setEnabled(_cfg->bleRadarEnabled);
-    flag("trap",   _cfg->trapEnabled);
-    flag("canary", _cfg->canaryEnabled);
+    flag("trap",   _cfg->decoyEnabled);
+    flag("canary", _cfg->decoyLoginEnabled);
     flag("checkin", _cfg->checkinEnabled);
     flag("health", _cfg->healthEnabled);
     if (flag("btc", _cfg->cryptoEnabled) && _cfg->cryptoEnabled) Scheduler.requestBitcoinCheckSoon();
     if (flag("deep", _cfg->deepScanEnabled)) PortScannerModule::setDeepEnabled(_cfg->deepScanEnabled);
-    if (flag("evil", _cfg->evilTwinEnabled) && _cfg->evilTwinEnabled) NetGuardModule::resetEvilBaseline();
+    if (flag("evil", _cfg->wifiCopyEnabled) && _cfg->wifiCopyEnabled) NetGuardModule::resetCopyBaseline();
     flag("dns",  _cfg->dnsCheckEnabled);
     flag("lanp", _cfg->lanPortsEnabled);
     flag("night", _cfg->nightWatchEnabled);
     if (flag("dhcp", _cfg->dhcpWatchEnabled) && _cfg->dhcpWatchEnabled) DhcpWatchModule::resetBaseline();   // Learn again
-    if (flag("mitm", _cfg->mitmEnabled) && _cfg->mitmEnabled) NetGuardModule::resetGatewayBaseline();
+    if (flag("mitm", _cfg->routerIdEnabled) && _cfg->routerIdEnabled) NetGuardModule::resetGatewayBaseline();
 
     Storage.saveModuleFlags(*_cfg);
     ActivityLog.add("SYS", true, "Settings saved");

@@ -21,17 +21,17 @@ struct SystemConfig {
     bool   bleRadarEnabled;  // Bluetooth radar master switch (off = Bluetooth never started)
     bool   repeaterMode;
     bool   deepScanEnabled;  // Slow scan of all 65,535 router ports in idle time (opt-in)
-    bool   trapEnabled;      // Honeypot trap: fake Telnet/FTP (opt-in, needs Telegram)
-    bool   canaryEnabled;    // Canary login page on port 8080 (opt-in, needs Telegram)
+    bool   decoyEnabled;      // Decoy services: pretend Telnet/FTP (opt-in, needs Telegram)
+    bool   decoyLoginEnabled;    // Decoy login page on port 8080 (opt-in, needs Telegram)
     bool   checkinEnabled;   // Daily "still guarding" + restart messages (silent, default on)
-    bool   healthEnabled;    // DoS attack detection (opt-in, needs Telegram)
-    bool   evilTwinEnabled;  // Evil Twin / rogue AP detector (opt-in, needs Telegram)
-    bool   mitmEnabled;      // Gateway MAC watchdog / MITM detector (opt-in, needs Telegram)
-    bool   dnsCheckEnabled;  // DNS hijack check (opt-in, needs Telegram)
+    bool   healthEnabled;    // Router overload checker (opt-in, needs Telegram)
+    bool   wifiCopyEnabled;  // Wi-Fi lookalike checker (opt-in, needs Telegram)
+    bool   routerIdEnabled;      // Router identity guardian (gateway MAC) (opt-in, needs Telegram)
+    bool   dnsCheckEnabled;  // website address (DNS) check (opt-in, needs Telegram)
     bool   upnpEnabled;      // Open ports to the internet (UPnP), read only (default on, works without Telegram)
     bool   lanPortsEnabled;  // Risky services on the home devices, once a day (default on, works without Telegram)
     bool   nightWatchEnabled;// Untrusted device arriving at night (default on, needs Telegram)
-    bool   dhcpWatchEnabled; // Fake network settings / rogue DHCP, passive (default on, works without Telegram)
+    bool   dhcpWatchEnabled; // Network settings from another DHCP server, passive (default on, works without Telegram)
     bool   btcPublicApi;     // Bitcoin source: false = own node (recommended), true = mempool.space
     String btcNodeUrl;       // Base URL of the user's own mempool instance
 };

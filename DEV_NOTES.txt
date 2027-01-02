@@ -39,9 +39,9 @@ Sketch:
   - Measure first on the C3 with the radar on: free heap + largest block.
 
 
-2. FAKE ROUTER CHECK, ACTIVE PROBE (experimental, on request only)
+2. SECOND ROUTER CHECKER, ACTIVE PROBE (experimental, on request only)
 ------------------------------------------------------------------
-"🔍 Check now" in Advanced Security > Fake Router Check sends a DHCPDISCOVER
+"🔍 Check now" in Advanced Security > Second Router Checker sends a DHCPDISCOVER
 and listens 4 s. It shares UDP port 68 with DogC's own DHCP client by
 setting SOF_REUSEADDR on that lwIP pcb for those seconds, then restores it.
 To confirm on real boards: DogC stays connected after the check, and the
@@ -58,10 +58,10 @@ Never run it automatically (user's decision).
     ping + HTTP GET /generate_204), DogC sends no heartbeat/state.
   - Settings saved on the NAS never include: Wi-Fi name/password, dashboard
     password, Telegram token and chat id, Bitcoin node address, dog name.
-  - Telegram-only: alert features (Bitcoin, honeypot, canary, DoS, MITM, Evil
-    Twin, DNS, night watch, Bluetooth watch). Work without Telegram: UPnP,
-    risky services on devices, fake router check (dashboard + logs).
-  - No active deauth test, no promiscuous mode.
+  - Telegram-only: alert features (Bitcoin, decoy services, decoy login page,
+    router overload, router identity, Wi-Fi lookalikes, DNS, night watch, Bluetooth watch). Work without Telegram: UPnP,
+    risky services on devices, second router check (dashboard + logs).
+  - DogC never disconnects devices and never reads other devices' traffic.
 
 
 4. FIRMWARE SIZE

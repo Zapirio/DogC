@@ -16,9 +16,9 @@ bool LanWatchModule::_runNow = false;
 // ---------------------------------------------------------------------------
 struct RiskyPort { uint16_t port; uint8_t level; const char* name; const char* note; };
 static const RiskyPort PORTS[LANP_PORTS] = {
-    {23,   LVL_DANGER, "Telnet",         "old remote login without encryption, a classic way in for malware (Mirai)"},
-    {2323, LVL_DANGER, "Telnet (2323)",  "the second Telnet port malware uses on cameras and routers"},
-    {5555, LVL_DANGER, "Android ADB",    "remote control of an Android device or TV box, often abused by malware"},
+    {23,   LVL_DANGER, "Telnet",         "old remote login without encryption, often misused by unwanted software"},
+    {2323, LVL_DANGER, "Telnet (2323)",  "the second Telnet port, often misused on cameras and routers"},
+    {5555, LVL_DANGER, "Android ADB",    "remote control of an Android device or TV box, often misused by unwanted software"},
     {21,   LVL_WARN,   "FTP",            "file sharing without encryption: fine if you use it"},
     {3389, LVL_WARN,   "Remote Desktop", "Windows remote control: fine if you use it"},
     {5900, LVL_WARN,   "VNC",            "remote screen control: fine if you use it"},
@@ -172,7 +172,7 @@ static void finishCheck() {
                      " on your devices*\n\n" + lines;
         if (newN > listed) msg += "...and " + String(newN - listed) + " more (see the dashboard)\n";
         msg += worst == LVL_DANGER
-            ? "\n🔴 These are typical ways in for malware: if you don't use them, turn them off in the device's "
+            ? "\n🔴 These are often misused to get into a device: if you don't use them, turn them off in the device's "
               "settings, update it, or disconnect it."
             : "\nFine if you use them yourself. Otherwise turn them off in the device's settings.";
         ActivityLog.alert("LANP", String(newN) + " risky service(s) found on your devices", worst);

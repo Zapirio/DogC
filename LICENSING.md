@@ -38,8 +38,8 @@ products, share it, sell boards with it.
 - Keep the copyright and license notices in the files.
 
 **No warranty** (sections 7 and 8): DogC is provided "as is". It helps you watch
-your home network, but it can't promise to see every intruder, device or
-attack, and it isn't a replacement for keeping your router and devices up to
+your home network, but it can't promise to see every unknown visitor,
+device or problem, and it isn't a replacement for keeping your router and devices up to
 date. Zapirio is not liable for damages coming from its use.
 
 ## 3. The name "DogC" and the brand
@@ -76,8 +76,8 @@ the Arduino core, section 5): it only covers the name.
 
 **Never:** present a changed or different product as the official DogC or as
 made or approved by Zapirio; use the name in domain names, app stores or
-social accounts that look official; use it for malware, scams or anything
-illegal.
+social accounts that look official; use it for anything harmful,
+deceptive or illegal.
 
 ## 4. The 3D-print files of the cases
 
@@ -161,10 +161,10 @@ are plain text links.
 
 DogC looks at the network it is connected to: it lists the devices, knocks on
 the router's ports, reads its UPnP list, listens for Bluetooth devices and
-offers fake services as a trap. Do this **only on networks you own or are
-allowed to check**: scanning other people's networks may be illegal where you
+offers decoy services nobody should touch. Do this **only on networks you own or are
+allowed to check**: checking other people's networks may be illegal where you
 live. The checks are slow and rare on purpose, so routers don't take DogC for
-an attacker.
+an unwanted device.
 
 ## 7. Contributing
 

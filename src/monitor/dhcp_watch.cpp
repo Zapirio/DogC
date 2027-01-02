@@ -93,8 +93,8 @@ static void check() {
         ActivityLog.note("DHCP", LVL_OK, "Learned your network settings: " + info());
         if (Storage.loadUInt("dh_init", 0) == 0) {
             Storage.saveUInt("dh_init", 1);
-            TelegramQueue.enqueue("✅ *Fake network settings check*\n\nLearned how your network hands out addresses:\n" +
-                                  info() + "\n\nIf a fake device ever answers in place of your router, I'll tell you.", LVL_OK);
+            TelegramQueue.enqueue("✅ *Unexpected network settings check*\n\nLearned how your network hands out addresses:\n" +
+                                  info() + "\n\nIf another device ever answers in place of your router, I'll tell you.", LVL_OK);
         }
         return;
     }
@@ -123,10 +123,10 @@ static void check() {
     if (!gwSame)  what += "• Router: " + ip(_gw) + " (normally " + ip(lGw) + ")\n";
     if (!dnsSame) what += "• DNS: " + ip(_dns1) + (_dns2 && _dns2 != _dns1 ? ", " + ip(_dns2) : String()) +
                           " (normally " + ip(lDns) + (lDns2 && lDns2 != lDns ? ", " + ip(lDns2) : String()) + ")\n";
-    ActivityLog.alert("DHCP", lv == LVL_DANGER ? "Network settings came from a different device: possible fake DHCP server"
+    ActivityLog.alert("DHCP", lv == LVL_DANGER ? "Network settings came from a different device: possible second router"
                                                : "The DNS servers of your network changed", lv);
     String msg = lv == LVL_DANGER
-        ? "🔴 *Possible fake router on your network*\n\nWhen DogC joined your Wi-Fi, its settings came from "
+        ? "🔴 *Possible second router on your network*\n\nWhen DogC joined your Wi-Fi, its settings came from "
           "a different device than usual:\n" + what +
           "\nA device pretending to be your router can read and redirect the traffic of everything that connects "
           "to it, not only DogC. If you didn't replace or reset your router, look for unknown devices and "
@@ -231,7 +231,7 @@ bool startProbe(String& err) {
     s_probe = 1;
     s_probeAt = millis();
     s_probeTxt = "Listening…";
-    ActivityLog.add("DHCP", true, "Looking for fake routers (asked the network for an address)");
+    ActivityLog.add("DHCP", true, "Looking for a second router (asked the network for an address)");
     return true;
 }
 
@@ -250,7 +250,7 @@ static void finishProbe() {
     auto who = [](uint32_t a) { String mac; return ArpScannerModule::describeIp(a, mac); };
     if (!n) {
         s_probeTxt = "⚠️ Nobody answered. Some routers don't answer a device that already has an address: that's not a problem in itself.";
-        ActivityLog.add("DHCP", true, "Fake router check: nobody answered");
+        ActivityLog.add("DHCP", true, "Second router check: nobody answered");
         return;
     }
     String fakes, list, ips;
@@ -264,13 +264,13 @@ static void finishProbe() {
     }
     if (!fakeN) {
         s_probeTxt = "✅ Only your router answered (" + ips + ").";
-        ActivityLog.add("DHCP", true, "Fake router check: only your router answered");
+        ActivityLog.add("DHCP", true, "Second router check: only your router answered");
         return;
     }
     s_probeTxt = "🔴 " + String(n) + " device" + (n > 1 ? "s" : "") + " answered: " + list +
                  ". A device that isn't your router is handing out addresses.";
-    ActivityLog.alert("DHCP", "Fake router found: " + String(fakeN) + " device(s) hand out addresses besides your router", LVL_DANGER);
-    TelegramQueue.enqueue("🔴 *Fake router found on your network*\n\nWhen DogC asked \"who gives me an address?\", "
+    ActivityLog.alert("DHCP", "Second router found: " + String(fakeN) + " device(s) hand out addresses besides your router", LVL_DANGER);
+    TelegramQueue.enqueue("🔴 *Second router found on your network*\n\nWhen DogC asked \"who gives me an address?\", "
                           "this answered besides your router:\n" + fakes +
                           "\nA device handing out addresses can pretend to be your router and read or redirect the traffic "
                           "of the devices that join your Wi-Fi. If it isn't a second router or a mesh point you set up, "

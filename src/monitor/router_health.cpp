@@ -69,9 +69,9 @@ void RouterHealthModule::loop() {
         _downSince = 0;
         if (enabled && downMs >= 60000UL) {
             String msg = "Router/Wi-Fi was unreachable for " + String(downMs / 60000UL) + " min";
-            ActivityLog.alert("DOS", msg, LVL_WARN);
+            ActivityLog.alert("LOAD", msg, LVL_WARN);
             TelegramQueue.enqueue("⚠️ *" + msg + "*\n\nIt's back now. If nobody restarted the router, "
-                                  "this can be an outage or an attack on your network.", LVL_WARN);
+                                  "this can be an outage or someone disturbing your network.", LVL_WARN);
         }
     }
 
@@ -101,7 +101,7 @@ void RouterHealthModule::start() {
     esp_ping_handle_t hdl = nullptr;
     if (esp_ping_new_session(&config, &cbs, &hdl) != ESP_OK || esp_ping_start(hdl) != ESP_OK) {
         if (hdl) esp_ping_delete_session(hdl);
-        ActivityLog.add("DOS", false, "Could not start DoS detection");
+        ActivityLog.add("LOAD", false, "Could not start the router overload checker");
         return;
     }
     _session = hdl;
@@ -112,7 +112,7 @@ void RouterHealthModule::start() {
     portEXIT_CRITICAL(&s_mux);
     _badEvals = _goodEvals = 0;
     _lastEvalMs = millis();
-    ActivityLog.add("DOS", true, "DoS detection on: watching your router " + gw.toString());
+    ActivityLog.add("LOAD", true, "Router overload checker on: watching your router " + gw.toString());
 }
 
 void RouterHealthModule::stop() {
@@ -124,7 +124,7 @@ void RouterHealthModule::stop() {
     _lossPct  = 0;
     if (_cfg && !_cfg->healthEnabled) {
         _trouble = false;
-        ActivityLog.add("DOS", true, "DoS detection off");
+        ActivityLog.add("LOAD", true, "Router overload checker off");
     }
 }
 
@@ -178,9 +178,9 @@ void RouterHealthModule::evaluate() {
 
             String detail = String(_lossPct) + "% of pings lost" +
                             (_medianMs >= 0 ? ", response " + String(_medianMs) + " ms (normally " + String(base) + " ms)" : "");
-            ActivityLog.alert("DOS", "Possible DoS attack: " + detail, LVL_DANGER);
-            TelegramQueue.enqueue("🔴 *Possible DoS attack: your router is struggling*\n\n" + detail +
-                                  ".\n\nThis can be a flood (DoS) attack, an overloaded network or an outage. "
+            ActivityLog.alert("LOAD", "Router overloaded: " + detail, LVL_DANGER);
+            TelegramQueue.enqueue("🔴 *Your router is struggling*\n\n" + detail +
+                                  ".\n\nThis can be far too much traffic (by mistake or on purpose), an overloaded network or an outage. "
                                   "I'll tell you when it's back to normal.", LVL_DANGER);
         }
     } else {
@@ -194,7 +194,7 @@ void RouterHealthModule::evaluate() {
             String msg = "Router back to normal after " + (mins ? String(mins) + " min" : String("less than a minute")) +
                          " (worst: " + String(_worstLoss) + "% lost" +
                          (_worstMs > 0 ? ", " + String(_worstMs) + " ms" : "") + ")";
-            ActivityLog.alert("DOS", msg, LVL_OK);
+            ActivityLog.alert("LOAD", msg, LVL_OK);
             TelegramQueue.enqueue("✅ *" + msg + "*", LVL_OK);
         }
     }

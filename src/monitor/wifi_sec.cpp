@@ -66,7 +66,7 @@ static AlertLevel encLevel(uint32_t c, String& line) {
     uint8_t a = authOf(c);
     String name = authName(a);
     if (a == WIFI_AUTH_OPEN) { line = "🔴 Your Wi-Fi has no password: anyone nearby can join it and see unencrypted traffic."; return LVL_DANGER; }
-    if (a == WIFI_AUTH_WEP)  { line = "🔴 Your Wi-Fi uses WEP, which can be cracked in minutes: switch the router to WPA2 or WPA3."; return LVL_DANGER; }
+    if (a == WIFI_AUTH_WEP)  { line = "🔴 Your Wi-Fi uses WEP, which protects almost nothing: switch the router to WPA2 or WPA3."; return LVL_DANGER; }
     if (a == WIFI_AUTH_WPA_PSK) { line = "⚠️ Your Wi-Fi uses the old WPA: switch the router to WPA2 or WPA3."; return LVL_WARN; }
     if (a == WIFI_AUTH_WPA_WPA2_PSK) { line = "⚠️ Your Wi-Fi still accepts the old WPA next to WPA2: choose \"WPA2\" (or WPA2/WPA3) only in the router."; return LVL_WARN; }
     if (tkip(c)) { line = "⚠️ Your Wi-Fi (" + name + ") uses the old TKIP encryption: choose \"AES\" (CCMP) in the router."; return LVL_WARN; }
@@ -122,7 +122,7 @@ static void check() {
         TelegramQueue.enqueue("🔴 *Your Wi-Fi looks less protected than before*\n\n"
                               "It was " + was + ", now it is " + String(authName(authOf(code))) + ".\n" + enc + "\n\n"
                               "If you (or a router reset) changed it, set it back to WPA2 or WPA3. If nobody touched "
-                              "the router, DogC may have joined a fake copy of your Wi-Fi: check the Evil Twin detector.",
+                              "the router, DogC may have joined a copy of your Wi-Fi: check the Wi-Fi Lookalike Checker.",
                               LVL_DANGER);
         return;
     }

@@ -5,9 +5,9 @@
 
 #define HEALTH_WINDOW 12   // Samples evaluated (12 x 5 s = last minute)
 
-// Router health / DoS detection: pings the router every 5 seconds (ESP-IDF async
+// Router health / overload checker: pings the router every 5 seconds (ESP-IDF async
 // ping, its own tiny task) and raises an alert when the router stops answering
-// or becomes very slow for about a minute - typical of a flood (DoS) attack,
+// or becomes very slow for about a minute - typical of a flood of traffic,
 // an overload or an outage. Needs Telegram; alerts sent while the connection is
 // down are delivered as soon as it comes back.
 class RouterHealthModule {

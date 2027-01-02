@@ -62,19 +62,19 @@
 // ============================================================================
 // Checks that talk to the router or to the whole home network are rare and slow on
 // purpose: routers guard against devices that knock on many doors or ask for every
-// address in a burst (that is what an attack looks like) and stop answering them, even
+// address in a burst (that looks suspicious) and stop answering them, even
 // on the Wi-Fi itself: DogC then can't join its own network. None runs in the first
 // minutes after DogC joins the Wi-Fi.
 #define PROBE_GAP_MS            4000UL    // At most one probe of the home network every 4 s, all checks together (core/probe_gate.h)
 // How often each check runs, and the speed of the port checks: chosen by the user in the
 // dashboard, see core/timing.h (defaults: devices every 30 min, router ports once a day at
-// 5 a minute, Bitcoin every 10 min, links every 6 h, Evil Twin every 10 min...).
+// 5 a minute, Bitcoin every 10 min, links every 6 h, Wi-Fi lookalikes every 10 min...).
 // Bluetooth radar timing: chosen by the user too (1-15 min), see monitor/ble_radar.h
 #define FIRST_ARP_SCAN_MS       180000UL  // First network scan 3 minutes after the start
 // Network devices (security/arp_scanner.cpp): DogC listens to the devices announcing
 // themselves (security/lan_listen.h) and asks only the others, one question at a time:
 #define ARP_STEP_MS             1000UL    // One question a second, in every round: 5 in 5 s, far below what routers
-                                          // take for an attack (30-50 in a few seconds); a full round takes ~4 min
+                                          // find suspicious (30-50 in a few seconds); a full round takes ~4 min
 #define ARP_FULL_EVERY_MS       86400000UL// A full round after the start, then once a day
 #define ARP_HEARD_SKIP_MS       300000UL  // Heard in the last 5 minutes: online, not asked
 #define ARP_KNOWN_MS            86400000UL// Addresses seen in the last day are "known" (their zones are checked)
@@ -83,7 +83,7 @@
 #define ARP_LISTEN_WINDOW_MS 1800000UL // ...with the devices heard talking in the last 30 minutes
 #define ARP_ZONE_ABOVE          8         // ...and 8 above it (routers give new devices the first free one nearby)
 #define DEEP_SCAN_SAVE_EVERY    60        // Save deep scan progress to NVS every N ports
-#define HEALTH_PING_INTERVAL_MS 15000UL   // DoS attack detection: one ping every 15 seconds
+#define HEALTH_PING_INTERVAL_MS 15000UL   // Router overload checker: one ping every 15 seconds
 #define RETRY_LOW_HEAP_MS       15000UL   // Retry delay when a task is postponed for low RAM
 #define COOLDOWN_TLS_MS         2000UL    // Pause after a TLS task (Telegram, HTTPS) so the heap settles
 #define COOLDOWN_LIGHT_MS       300UL     // Pause after a light task
@@ -94,7 +94,7 @@
 #define FEATURE_CRYPTO_WATCH    1     // Bitcoin only
 #define FEATURE_LINK_MONITOR    1
 #define FEATURE_BLE_RADAR       1     // Bluetooth radar (live view + Telegram watch)
-#define FEATURE_NET_GUARD       1     // Evil Twin, MITM watchdog, DNS hijack check
+#define FEATURE_NET_GUARD       1     // Wi-Fi lookalikes, router identity, website address (DNS) check
 #define FEATURE_NAS_LINK        1     // NAS Backup: logs and lists saved on the micro NAS over ESP-NOW (opt-in)
 
 // ============================================================================

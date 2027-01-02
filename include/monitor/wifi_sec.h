@@ -12,7 +12,7 @@
 //  - The result is kept in flash (NVS): messages only when something changes.
 //    The first result is always reported once.
 //  - Weaker than before at a reconnection = 🔴: settings changed, or DogC
-//    joined a fake copy of the network.
+//    joined a copy of the network.
 //  - Problems stay as a banner on the dashboard until closed with ✕; a new or
 //    different problem shows it again.
 namespace WifiSecModule {

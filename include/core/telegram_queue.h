@@ -8,13 +8,13 @@
 #include "core/network_manager.h"
 #include "core/activity_log.h"
 
-// Telegram alerts, built to be reliable when it matters most (outages, attacks):
+// Telegram alerts, built to be reliable when it matters most (outages, trouble):
 //  - Queue in flash: survives reboots/power cuts and uses no RAM while waiting
 //  - Priority: when full, the least important (and oldest) message goes first;
 //    a 🔴 is never thrown away to make room for a ✅
 //  - Batching: queued messages are sent together in one TLS connection
-//  - Verified TLS: Telegram's certificate is checked, so a man-in-the-middle
-//    can't steal the bot token
+//  - Verified TLS: Telegram's certificate is checked, so nobody in between
+//    can read the bot token
 //  - Robust: formatting errors fall back to plain text, long texts are shortened,
 //    retries back off during outages and respect Telegram's rate limits
 //  - Timestamps: real local time (NTP + the browser's time zone), and a
